@@ -128,9 +128,10 @@ public sealed class PlaybackSessionMonitor : IHostedService
             case Episode ep:
             {
                 var series = ep.SeriesId != Guid.Empty ? _libraryManager.GetItemById(ep.SeriesId) as Series : null;
-                if (string.IsNullOrWhiteSpace(imdbId) && series is not null)
+                var seriesImdbId = series?.GetProviderId(MetadataProvider.Imdb);
+                if (!string.IsNullOrWhiteSpace(seriesImdbId))
                 {
-                    imdbId = series.GetProviderId(MetadataProvider.Imdb);
+                    imdbId = seriesImdbId;
                 }
 
                 var epPoster = series is not null && series.Id != Guid.Empty

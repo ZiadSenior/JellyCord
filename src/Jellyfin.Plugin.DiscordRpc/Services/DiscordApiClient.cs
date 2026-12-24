@@ -67,6 +67,18 @@ public sealed class DiscordApiClient
         }
     }
 
+    public static bool IsAcceptableImageContentType(string? mediaType)
+    {
+        if (string.IsNullOrWhiteSpace(mediaType))
+        {
+            return true;
+        }
+
+        var mt = mediaType.Trim();
+        return mt.StartsWith("image/", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(mt, "application/octet-stream", StringComparison.OrdinalIgnoreCase);
+    }
+
     public async Task<string?> ResolveExternalAssetAsync(
         string appId,
         string accessToken,
@@ -75,6 +87,11 @@ public sealed class DiscordApiClient
     {
         try
         {
+            if (!await IsReachableImageUrlAsync(imageUrl, cancellationToken).ConfigureAwait(false))
+            {
+                return null;
+            }
+
             using var client = _httpClientFactory.CreateClient();
             client.Timeout = TimeSpan.FromSeconds(10);
 
@@ -121,6 +138,54 @@ public sealed class DiscordApiClient
         {
             _logger.LogDebug(ex, "Failed to resolve Discord external asset for {Url}", imageUrl);
             return null;
+        }
+    }
+
+    private async Task<bool> IsReachableImageUrlAsync(string imageUrl, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var client = _httpClientFactory.CreateClient();
+            client.Timeout = TimeSpan.FromSeconds(5);
+
+            using var headReq = new HttpRequestMessage(HttpMethod.Head, imageUrl);
+            using var headResp = await client.SendAsync(headReq, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
+
+            var resp = headResp;
+            HttpResponseMessage? getResp = null;
+            if (headResp.StatusCode is System.Net.HttpStatusCode.MethodNotAllowed or System.Net.HttpStatusCode.NotImplemented)
+            {
+                using var getReq = new HttpRequestMessage(HttpMethod.Get, imageUrl);
+                getResp = await client.SendAsync(getReq, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                    .ConfigureAwait(false);
+                resp = getResp;
+            }
+
+            try
+            {
+                var contentType = resp.Content.Headers.ContentType?.MediaType;
+                if (!resp.IsSuccessStatusCode || !IsAcceptableImageContentType(contentType))
+                {
+                    _logger.LogWarning(
+                        "Skipping unreachable artwork URL (HTTP {StatusCode}, content-type={ContentType}): {Url}",
+                        (int)resp.StatusCode,
+                        contentType ?? "none",
+                        imageUrl);
+                    return false;
+                }
+
+                return true;
+            }
+            finally
+            {
+                getResp?.Dispose();
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Skipping unreachable artwork URL: {Url}", imageUrl);
+            return false;
         }
     }
 }

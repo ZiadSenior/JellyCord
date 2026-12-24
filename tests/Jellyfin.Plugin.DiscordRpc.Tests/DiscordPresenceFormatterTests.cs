@@ -216,4 +216,28 @@ public class DiscordPresenceFormatterTests
         Assert.True(DiscordPresenceFormatter.IsEffectivelySameActivity(null, null));
         Assert.False(DiscordPresenceFormatter.IsEffectivelySameActivity(a, null));
     }
+
+    [Theory]
+    [InlineData("image/png", true)]
+    [InlineData("image/jpeg", true)]
+    [InlineData("image/webp", true)]
+    [InlineData("application/octet-stream", true)]
+    [InlineData(null, true)]
+    [InlineData("", true)]
+    [InlineData("text/html", false)]
+    [InlineData("application/json", false)]
+    [InlineData("text/plain", false)]
+    public void IsAcceptableImageContentType_FiltersNonImageResponses(string? contentType, bool expected)
+    {
+        Assert.Equal(expected, DiscordApiClient.IsAcceptableImageContentType(contentType));
+    }
+
+    [Fact]
+    public void BuiltInFallbackLogoUrl_IsValidHttpsAndNotLegacyBrokenUrl()
+    {
+        Assert.False(string.IsNullOrWhiteSpace(PluginConfiguration.BuiltInFallbackLogoUrl));
+        Assert.True(Uri.TryCreate(PluginConfiguration.BuiltInFallbackLogoUrl, UriKind.Absolute, out var uri));
+        Assert.Equal(Uri.UriSchemeHttps, uri!.Scheme);
+        Assert.NotEqual(PluginConfiguration.LegacyBrokenFallbackLogoUrl, PluginConfiguration.BuiltInFallbackLogoUrl);
+    }
 }

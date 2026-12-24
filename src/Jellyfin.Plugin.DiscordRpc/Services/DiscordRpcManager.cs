@@ -372,19 +372,19 @@ public sealed class DiscordRpcManager
             if (userCfg.ShowArtwork)
             {
                 var appId = ResolveClientId(global, userCfg);
-                using var artCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                using var artCts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
                 var posterUrl = DiscordPresenceFormatter.PickArtworkUrl(active, global.PublicServerUrl);
-                if (!string.IsNullOrWhiteSpace(posterUrl))
-                {
-                    largeAsset = await _artworkResolver.ResolveAsync(appId, accessToken, posterUrl, artCts.Token)
-                        .ConfigureAwait(false);
-                }
 
-                if (!string.IsNullOrWhiteSpace(global.FallbackLogoUrl))
-                {
-                    smallAsset = await _artworkResolver.ResolveAsync(appId, accessToken, global.FallbackLogoUrl, artCts.Token)
-                        .ConfigureAwait(false);
-                }
+                var largeTask = !string.IsNullOrWhiteSpace(posterUrl)
+                    ? _artworkResolver.ResolveAsync(appId, accessToken, posterUrl, artCts.Token)
+                    : Task.FromResult<string?>(null);
+                var smallTask = !string.IsNullOrWhiteSpace(global.FallbackLogoUrl)
+                    ? _artworkResolver.ResolveAsync(appId, accessToken, global.FallbackLogoUrl, artCts.Token)
+                    : Task.FromResult<string?>(null);
+
+                await Task.WhenAll(largeTask, smallTask).ConfigureAwait(false);
+                largeAsset = await largeTask.ConfigureAwait(false);
+                smallAsset = await smallTask.ConfigureAwait(false);
             }
 
             // Re-read best session in case playback stopped while resolving artwork

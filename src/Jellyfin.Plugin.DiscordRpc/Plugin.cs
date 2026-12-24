@@ -14,6 +14,14 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
+        if (string.Equals(
+                Configuration.FallbackLogoUrl?.Trim(),
+                PluginConfiguration.LegacyBrokenFallbackLogoUrl,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            Configuration.FallbackLogoUrl = PluginConfiguration.BuiltInFallbackLogoUrl;
+            SaveConfiguration();
+        }
     }
 
     public static Plugin? Instance { get; private set; }

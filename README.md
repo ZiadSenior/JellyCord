@@ -76,7 +76,7 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 .\.dotnet\dotnet.exe test -c Release
 .\build-release.ps1
 ```
-Output package: `dist\jellyfin-discord-rpc_2.0.0.0.zip` and updated `manifest.json`.
+Output package: `dist\jellyfin-discord-rpc_2.0.1.0.zip` and updated `manifest.json`.
 
 ## AI Usage Disclosure
 This project was designed and implemented with AI assistance (Antigravity).
