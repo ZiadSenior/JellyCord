@@ -119,8 +119,9 @@
         }
 
         function render(u) {
-            var who = u.HasToken ? (u.DiscordUsername || 'Linked') : 'Not linked';
-            root.querySelector('#drpcMeStatus').textContent = 'Status: ' + who + ' · ' + u.ConnectionStatus;
+            root.querySelector('#drpcMeStatus').textContent = u.HasToken
+                ? 'Status: ' + (u.DiscordUsername || 'Linked') + ' · ' + u.ConnectionStatus
+                : 'Status: Not linked';
             var tokenEl = root.querySelector('#drpcMeToken');
             tokenEl.value = '';
             tokenEl.placeholder = u.HasToken

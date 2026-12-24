@@ -183,8 +183,9 @@
 
                 function renderUser(u) {
                     if (!u) return;
-                    var who = u.HasToken ? (u.DiscordUsername || 'Linked') : 'Not linked';
-                    page.querySelector('#drpcUserStatus').textContent = 'Status: ' + who + ' · ' + u.ConnectionStatus;
+                    page.querySelector('#drpcUserStatus').textContent = u.HasToken
+                        ? 'Status: ' + (u.DiscordUsername || 'Linked') + ' · ' + u.ConnectionStatus
+                        : 'Status: Not linked';
                     var tokenInput = page.querySelector('#drpcToken');
                     tokenInput.value = '';
                     tokenInput.placeholder = u.HasToken
