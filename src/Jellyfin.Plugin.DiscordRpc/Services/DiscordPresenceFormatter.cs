@@ -10,36 +10,6 @@ public static class DiscordPresenceFormatter
 {
     public const int MaxTextLength = 128;
 
-    public static string SanitizeToken(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return string.Empty;
-        }
-
-        var s = raw.Trim();
-        if (s.Length >= 2 &&
-            ((s[0] == '"' && s[^1] == '"') || (s[0] == '\'' && s[^1] == '\'')))
-        {
-            s = s[1..^1].Trim();
-        }
-
-        if (s.Length < 20 || s.Length > 256)
-        {
-            return string.Empty;
-        }
-
-        foreach (var ch in s)
-        {
-            if (ch <= 0x20 || ch >= 0x7f)
-            {
-                return string.Empty;
-            }
-        }
-
-        return s;
-    }
-
     public static bool IsValidAppId(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))

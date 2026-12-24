@@ -3,9 +3,10 @@ namespace Jellyfin.Plugin.DiscordRpc.Models;
 public sealed record UserSettingsDto(
     Guid UserId,
     string JellyfinUsername,
-    bool HasToken,
+    bool IsLinked,
     string DiscordUsername,
     string ConnectionStatus,
+    long TokenExpiresAtMs,
     bool Enabled,
     bool ShowWhenPaused,
     bool ShowProgressBar,
@@ -19,11 +20,6 @@ public sealed record UserSettingsDto(
 
 public sealed record UpdateUserSettingsRequest
 {
-    /// <summary>
-    /// Optional new token. Leave null/empty to keep the currently saved token.
-    /// </summary>
-    public string? DiscordToken { get; init; }
-
     public string? CustomApplicationId { get; init; }
 
     public bool Enabled { get; init; } = true;
@@ -45,6 +41,7 @@ public sealed record GlobalSettingsDto(
     string DefaultApplicationId,
     string DefaultAppName,
     string PublicServerUrl,
+    string OAuthRedirectUri,
     string FallbackLogoUrl,
     bool EnablePluginPages,
     bool PluginPagesInstalled);
@@ -57,9 +54,15 @@ public sealed record UpdateGlobalSettingsRequest
 
     public string? PublicServerUrl { get; init; }
 
+    public string? OAuthRedirectUri { get; init; }
+
     public string? FallbackLogoUrl { get; init; }
 
     public bool EnablePluginPages { get; init; } = true;
 }
+
+public sealed record StartOAuthRequest(string? Origin, string? ReturnUrl);
+
+public sealed record StartOAuthResponse(string AuthorizeUrl, string RedirectUri);
 
 public sealed record ActionResultDto(bool Ok, string Message);

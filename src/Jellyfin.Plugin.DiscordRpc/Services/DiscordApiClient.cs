@@ -7,9 +7,6 @@ namespace Jellyfin.Plugin.DiscordRpc.Services;
 
 public sealed class DiscordApiClient
 {
-    public const string BrowserUserAgent =
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<DiscordApiClient> _logger;
 
@@ -19,8 +16,8 @@ public sealed class DiscordApiClient
         _logger = logger;
     }
 
-    public async Task<(bool Ok, string DisplayName, string? Error)> ValidateTokenAsync(
-        string token,
+    public async Task<(bool Ok, string DisplayName, string? Error)> FetchCurrentUserAsync(
+        string accessToken,
         CancellationToken cancellationToken)
     {
         try
@@ -29,14 +26,15 @@ public sealed class DiscordApiClient
             client.Timeout = TimeSpan.FromSeconds(10);
 
             using var req = new HttpRequestMessage(HttpMethod.Get, "https://discord.com/api/v10/users/@me");
-            req.Headers.TryAddWithoutValidation("Authorization", token);
-            req.Headers.TryAddWithoutValidation("User-Agent", BrowserUserAgent);
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+            req.Headers.TryAddWithoutValidation("User-Agent", DiscordOAuthClient.OAuthUserAgent);
+            req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
             using var resp = await client.SendAsync(req, cancellationToken).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
             {
                 _logger.LogWarning("Discord /users/@me returned HTTP {StatusCode}", (int)resp.StatusCode);
-                return (false, string.Empty, $"Discord rejected token (HTTP {(int)resp.StatusCode}).");
+                return (false, string.Empty, $"Discord rejected authorization (HTTP {(int)resp.StatusCode}).");
             }
 
             await using var stream = await resp.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
@@ -64,14 +62,14 @@ public sealed class DiscordApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to validate Discord token");
-            return (false, string.Empty, "Could not reach Discord to validate token.");
+            _logger.LogWarning(ex, "Failed to fetch Discord current user");
+            return (false, string.Empty, "Could not reach Discord API.");
         }
     }
 
     public async Task<string?> ResolveExternalAssetAsync(
         string appId,
-        string token,
+        string accessToken,
         string imageUrl,
         CancellationToken cancellationToken)
     {
@@ -87,8 +85,8 @@ public sealed class DiscordApiClient
             {
                 Content = new StringContent(payload, Encoding.UTF8, "application/json"),
             };
-            req.Headers.TryAddWithoutValidation("Authorization", token);
-            req.Headers.TryAddWithoutValidation("User-Agent", BrowserUserAgent);
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+            req.Headers.TryAddWithoutValidation("User-Agent", DiscordOAuthClient.OAuthUserAgent);
             req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
             using var resp = await client.SendAsync(req, cancellationToken).ConfigureAwait(false);

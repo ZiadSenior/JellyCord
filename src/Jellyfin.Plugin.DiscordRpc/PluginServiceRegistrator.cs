@@ -9,6 +9,7 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
 {
     public void RegisterServices(IServiceCollection serviceCollection, IServerApplicationHost applicationHost)
     {
+        serviceCollection.AddSingleton<DiscordOAuthClient>();
         serviceCollection.AddSingleton<DiscordApiClient>();
         serviceCollection.AddSingleton<DiscordArtworkResolver>();
         serviceCollection.AddSingleton<DiscordRpcManager>();

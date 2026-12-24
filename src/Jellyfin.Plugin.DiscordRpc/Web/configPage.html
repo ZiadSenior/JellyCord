@@ -11,8 +11,18 @@
             <div class="content-primary">
                 <h2 class="sectionTitle">Discord Rich Presence</h2>
                 <div class="fieldDescription" style="margin-bottom: 1.25em; padding: 0.9em 1em; border-radius: 6px; background: rgba(255,255,255,0.06); border-left: 3px solid #5865F2;">
-                    Uses Discord's Gateway directly with a user token (<strong>unofficial</strong>). Tokens are stored only on your Jellyfin server and are never returned to browsers in plain text.
-                    Connections are opened lazily only while a user is actively playing media.
+                    Uses Discord's official <strong>Social SDK OAuth2</strong> flow (<code>openid sdk.social_layer_presence</code> with PKCE) — no user tokens, no Discord Desktop required on the server, and automatic token refresh.
+                    <ol style="margin: 0.6em 0 0.6em 1.2em; padding: 0; line-height: 1.6;">
+                        <li>Open the <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord Developer Portal</a> and select your app.</li>
+                        <li>Enable <strong>Discord Social SDK</strong> and turn on <strong>Public Client</strong> under <strong>OAuth2</strong>.</li>
+                        <li>Add the Redirect URI below under <strong>OAuth2 → Redirects</strong>.</li>
+                    </ol>
+                    <div style="display: flex; align-items: center; gap: 0.6em; margin-top: 0.6em; flex-wrap: wrap;">
+                        <code id="drpcComputedRedirect" style="padding: 0.35em 0.6em; border-radius: 4px; background: rgba(0,0,0,0.35); user-select: all;">—</code>
+                        <button id="drpcCopyRedirectBtn" is="emby-button" type="button" class="raised emby-button" style="padding: 0.35em 0.8em; font-size: 0.85em;">
+                            <span>Copy Redirect URI</span>
+                        </button>
+                    </div>
                 </div>
 
                 <form id="DiscordRpcGlobalForm" style="margin-bottom: 2.5em;">
@@ -33,7 +43,13 @@
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="drpcPublicUrl">Public Server URL (optional)</label>
                         <input id="drpcPublicUrl" type="url" is="emby-input" placeholder="https://jellyfin.example.com" />
-                        <div class="fieldDescription">Used for poster artwork if publicly reachable by Discord. Private/LAN/Tailscale URLs are skipped automatically and fall back to IMDb posters.</div>
+                        <div class="fieldDescription">Used for poster artwork and default OAuth2 redirect URI if publicly reachable. Private/LAN/Tailscale URLs are skipped for artwork and fall back to IMDb posters.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="drpcRedirectOverride">OAuth2 Redirect URI Override (optional)</label>
+                        <input id="drpcRedirectOverride" type="url" is="emby-input" placeholder="Leave blank to auto-detect" />
+                        <div class="fieldDescription">Optional explicit callback URL (must match what is configured in Discord Developer Portal → OAuth2 → Redirects).</div>
                     </div>
 
                     <div class="inputContainer">
@@ -67,19 +83,26 @@
                         <select id="drpcUserSelect" is="emby-select"></select>
                     </div>
 
-                    <div id="drpcUserStatus" style="margin: 0.5em 0 1.25em; padding: 0.7em 1em; border-radius: 6px; background: rgba(255,255,255,0.05);">
+                    <div id="drpcUserStatus" style="margin: 0.5em 0 1em; padding: 0.7em 1em; border-radius: 6px; background: rgba(255,255,255,0.05);">
                         Status: —
                     </div>
 
-                    <div class="inputContainer">
-                        <label class="inputLabel inputLabelUnfocused" for="drpcToken">Discord User Token</label>
-                        <input id="drpcToken" type="password" is="emby-input" autocomplete="off" placeholder="Paste Discord user token" />
-                        <div id="drpcTokenHint" class="fieldDescription">Validated against Discord before saving. Leave blank to keep existing token.</div>
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.75em; margin-bottom: 1.25em;">
+                        <button id="drpcSignInBtn" is="emby-button" type="button" class="raised emby-button" style="background: #5865F2; color: #fff;">
+                            <span>Sign in with Discord</span>
+                        </button>
+                        <button id="drpcTestBtn" is="emby-button" type="button" class="raised emby-button">
+                            <span>Send Test Presence (30s)</span>
+                        </button>
+                        <button id="drpcDisconnectBtn" is="emby-button" type="button" class="raised button-delete emby-button">
+                            <span>Disconnect Discord</span>
+                        </button>
                     </div>
 
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="drpcCustomAppId">Custom Application ID (optional)</label>
                         <input id="drpcCustomAppId" type="text" is="emby-input" placeholder="Leave blank to use server default" />
+                        <div class="fieldDescription">If set, that Discord app must also have Social SDK, Public Client, and the Redirect URI configured.</div>
                     </div>
 
                     <div class="checkboxContainer">
@@ -131,15 +154,9 @@
                         <div class="fieldDescription">Useful if a client already sends its own Discord Rich Presence to avoid duplicates.</div>
                     </div>
 
-                    <div style="display: flex; flex-wrap: wrap; gap: 0.75em; margin-top: 1.25em;">
+                    <div style="margin-top: 1.25em;">
                         <button is="emby-button" type="submit" class="raised button-submit emby-button">
                             <span>Save User Settings</span>
-                        </button>
-                        <button id="drpcTestBtn" is="emby-button" type="button" class="raised emby-button">
-                            <span>Send Test Presence (30s)</span>
-                        </button>
-                        <button id="drpcDisconnectBtn" is="emby-button" type="button" class="raised button-delete emby-button">
-                            <span>Disconnect Discord</span>
                         </button>
                     </div>
                 </form>
@@ -148,11 +165,11 @@
 
         <script type="text/javascript">
             (function () {
-                const page = document.querySelector('#DiscordRpcConfigPage');
-                let usersCache = [];
+                var page = document.querySelector('#DiscordRpcConfigPage');
+                var usersCache = [];
 
                 function apiRequest(method, path, body) {
-                    const opts = {
+                    var opts = {
                         type: method,
                         url: ApiClient.getUrl(path),
                         dataType: 'json'
@@ -181,16 +198,21 @@
                     return Promise.resolve((err && (err.Message || err.message)) || fallback);
                 }
 
+                function updateComputedRedirect() {
+                    var overrideVal = page.querySelector('#drpcRedirectOverride').value.trim();
+                    var pubVal = page.querySelector('#drpcPublicUrl').value.trim().replace(/\/+$/, '');
+                    var computed = overrideVal || (pubVal ? pubVal + '/DiscordRpc/OAuth/Callback' : window.location.origin + '/DiscordRpc/OAuth/Callback');
+                    page.querySelector('#drpcComputedRedirect').textContent = computed;
+                }
+
                 function renderUser(u) {
                     if (!u) return;
-                    page.querySelector('#drpcUserStatus').textContent = u.HasToken
+                    page.querySelector('#drpcUserStatus').textContent = u.IsLinked
                         ? 'Status: ' + (u.DiscordUsername || 'Linked') + ' · ' + u.ConnectionStatus
                         : 'Status: Not linked';
-                    var tokenInput = page.querySelector('#drpcToken');
-                    tokenInput.value = '';
-                    tokenInput.placeholder = u.HasToken
-                        ? 'Token saved (paste a new token to replace)'
-                        : 'Paste Discord user token';
+                    page.querySelector('#drpcSignInBtn span').textContent = u.IsLinked
+                        ? 'Reconnect Discord'
+                        : 'Sign in with Discord';
                     page.querySelector('#drpcCustomAppId').value = u.CustomApplicationId || '';
                     page.querySelector('#drpcEnabled').checked = !!u.Enabled;
                     page.querySelector('#drpcShowPaused').checked = !!u.ShowWhenPaused;
@@ -206,29 +228,31 @@
                         page.querySelector('#drpcDefaultAppId').value = cfg.DefaultApplicationId || '';
                         page.querySelector('#drpcDefaultAppName').value = cfg.DefaultAppName || 'Jellyfin';
                         page.querySelector('#drpcPublicUrl').value = cfg.PublicServerUrl || '';
+                        page.querySelector('#drpcRedirectOverride').value = cfg.OAuthRedirectUri || '';
                         page.querySelector('#drpcFallbackLogo').value = cfg.FallbackLogoUrl || '';
                         page.querySelector('#drpcEnablePluginPages').checked = !!cfg.EnablePluginPages;
                         page.querySelector('#drpcPluginPagesStatus').textContent = cfg.PluginPagesInstalled
-                            ? 'Plugin Pages detected — users can link Discord from their own sidebar menu.'
+                            ? 'Plugin Pages detected — users can link Discord from their own menu.'
                             : 'Plugin Pages is not installed. Non-admin users can still be configured from this page.';
+                        updateComputedRedirect();
                     });
                 }
 
                 function loadUsers(selectUserId) {
                     return apiRequest('GET', 'DiscordRpc/Admin/Users').then(function (users) {
                         usersCache = users || [];
-                        const sel = page.querySelector('#drpcUserSelect');
+                        var sel = page.querySelector('#drpcUserSelect');
                         sel.innerHTML = '';
                         usersCache.forEach(function (u) {
                             var opt = document.createElement('option');
                             opt.value = u.UserId;
-                            opt.textContent = u.HasToken
+                            opt.textContent = u.IsLinked
                                 ? u.JellyfinUsername + ' (' + (u.DiscordUsername || 'Linked') + ' · ' + u.ConnectionStatus + ')'
                                 : u.JellyfinUsername + ' (Not linked)';
                             sel.appendChild(opt);
                         });
-                        const currentId = selectUserId || ApiClient.getCurrentUserId();
-                        const match = usersCache.find(u => u.UserId === currentId) || usersCache[0];
+                        var currentId = selectUserId || ApiClient.getCurrentUserId();
+                        var match = usersCache.find(function (u) { return u.UserId === currentId; }) || usersCache[0];
                         if (match) {
                             sel.value = match.UserId;
                             renderUser(match);
@@ -243,8 +267,24 @@
                     });
                 });
 
+                page.querySelector('#drpcPublicUrl').addEventListener('input', updateComputedRedirect);
+                page.querySelector('#drpcRedirectOverride').addEventListener('input', updateComputedRedirect);
+
+                page.querySelector('#drpcCopyRedirectBtn').addEventListener('click', function () {
+                    var text = page.querySelector('#drpcComputedRedirect').textContent;
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(text).then(function () {
+                            toast('Copied Redirect URI.');
+                        }).catch(function () {
+                            toast('Redirect URI: ' + text);
+                        });
+                    } else {
+                        toast('Redirect URI: ' + text);
+                    }
+                });
+
                 page.querySelector('#drpcUserSelect').addEventListener('change', function (e) {
-                    const u = usersCache.find(x => x.UserId === e.target.value);
+                    var u = usersCache.find(function (x) { return x.UserId === e.target.value; });
                     renderUser(u);
                 });
 
@@ -255,6 +295,7 @@
                         DefaultApplicationId: page.querySelector('#drpcDefaultAppId').value.trim(),
                         DefaultAppName: page.querySelector('#drpcDefaultAppName').value.trim(),
                         PublicServerUrl: page.querySelector('#drpcPublicUrl').value.trim(),
+                        OAuthRedirectUri: page.querySelector('#drpcRedirectOverride').value.trim(),
                         FallbackLogoUrl: page.querySelector('#drpcFallbackLogo').value.trim(),
                         EnablePluginPages: page.querySelector('#drpcEnablePluginPages').checked
                     }).then(function () {
@@ -270,11 +311,10 @@
 
                 page.querySelector('#DiscordRpcUserForm').addEventListener('submit', function (e) {
                     e.preventDefault();
-                    const userId = page.querySelector('#drpcUserSelect').value;
+                    var userId = page.querySelector('#drpcUserSelect').value;
                     if (!userId) return;
                     Dashboard.showLoadingMsg();
                     apiRequest('POST', 'DiscordRpc/Admin/Users/' + userId, {
-                        DiscordToken: page.querySelector('#drpcToken').value.trim(),
                         CustomApplicationId: page.querySelector('#drpcCustomAppId').value.trim(),
                         Enabled: page.querySelector('#drpcEnabled').checked,
                         ShowWhenPaused: page.querySelector('#drpcShowPaused').checked,
@@ -288,25 +328,42 @@
                     }).then(function () {
                         toast('User Discord RPC settings saved.');
                     }).catch(function (err) {
-                        extractErrorMessage(err, 'Failed to save user settings. Verify token and Application ID.').then(toast);
+                        extractErrorMessage(err, 'Failed to save user settings.').then(toast);
                     }).finally(function () {
                         Dashboard.hideLoadingMsg();
                     });
                 });
 
+                page.querySelector('#drpcSignInBtn').addEventListener('click', function () {
+                    var userId = page.querySelector('#drpcUserSelect').value;
+                    if (!userId) return;
+                    apiRequest('POST', 'DiscordRpc/Admin/Users/' + userId + '/OAuth/Start', {
+                        Origin: window.location.origin,
+                        ReturnUrl: window.location.href
+                    }).then(function (resp) {
+                        if (resp && resp.AuthorizeUrl) {
+                            window.location.href = resp.AuthorizeUrl;
+                        } else {
+                            toast('Could not start Discord sign-in.');
+                        }
+                    }).catch(function (err) {
+                        extractErrorMessage(err, 'Could not start Discord sign-in.').then(toast);
+                    });
+                });
+
                 page.querySelector('#drpcTestBtn').addEventListener('click', function () {
-                    const userId = page.querySelector('#drpcUserSelect').value;
+                    var userId = page.querySelector('#drpcUserSelect').value;
                     if (!userId) return;
                     apiRequest('POST', 'DiscordRpc/Admin/Users/' + userId + '/Test').then(function () {
                         toast('Sending test presence to Discord for 30 seconds.');
                         setTimeout(function () { loadUsers(userId); }, 2000);
                     }).catch(function (err) {
-                        extractErrorMessage(err, 'Link a valid Discord token for this user first.').then(toast);
+                        extractErrorMessage(err, 'Sign in with Discord for this user first.').then(toast);
                     });
                 });
 
                 page.querySelector('#drpcDisconnectBtn').addEventListener('click', function () {
-                    const userId = page.querySelector('#drpcUserSelect').value;
+                    var userId = page.querySelector('#drpcUserSelect').value;
                     if (!userId) return;
                     Dashboard.showLoadingMsg();
                     apiRequest('POST', 'DiscordRpc/Admin/Users/' + userId + '/Disconnect').then(function () {

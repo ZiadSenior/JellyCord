@@ -23,7 +23,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public override Guid Id => Guid.Parse("d4c0a9e2-7b31-4f88-9c5d-2e6a1b8f0471");
 
     public override string Description =>
-        "Show what users are watching on Discord Rich Presence across all Jellyfin clients, with Admin Dashboard and Plugin Pages support.";
+        "Show what users are watching on Discord Rich Presence across all Jellyfin clients using official Discord Social SDK OAuth2, with Admin Dashboard and Plugin Pages support.";
 
     public PluginConfiguration ReadConfigSnapshot()
     {
@@ -35,6 +35,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
                 DefaultApplicationId = cfg.DefaultApplicationId,
                 DefaultAppName = cfg.DefaultAppName,
                 PublicServerUrl = cfg.PublicServerUrl,
+                OAuthRedirectUri = cfg.OAuthRedirectUri,
                 FallbackLogoUrl = cfg.FallbackLogoUrl,
                 EnablePluginPages = cfg.EnablePluginPages,
                 Users = cfg.Users.Select(CloneUser).ToList(),
@@ -98,7 +99,10 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     private static UserDiscordConfig CloneUser(UserDiscordConfig u) => new()
     {
         UserId = u.UserId,
-        DiscordToken = u.DiscordToken,
+        AccessToken = u.AccessToken,
+        RefreshToken = u.RefreshToken,
+        TokenExpiresAtMs = u.TokenExpiresAtMs,
+        OAuthClientId = u.OAuthClientId,
         DiscordUsername = u.DiscordUsername,
         CustomApplicationId = u.CustomApplicationId,
         Enabled = u.Enabled,

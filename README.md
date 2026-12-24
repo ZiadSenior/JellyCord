@@ -1,7 +1,8 @@
 # JellyCord (Jellyfin Discord RPC Plugin)
 
-Server-side **Discord Rich Presence** plugin for **Jellyfin 12.4.0** (`.NET 10.0`).
-Works automatically across **all Jellyfin clients** (web, desktop, mobile, TV, Kodi, Jellyfin Origin, AFinity, etc.) without needing per-client Discord integration.
+Server-side **Discord Rich Presence** plugin for **Jellyfin 12.4.0** (`.NET 10.0`), powered by Discord's official **Social SDK OAuth2 + PKCE** flow (`openid sdk.social_layer_presence`).
+
+Works automatically across **all Jellyfin clients** (web, desktop, mobile, TV, Kodi, Jellyfin Origin, AFinity, etc.) — **no Discord Desktop app required on the server** and **no user tokens required**.
 
 ## Plugin Repository URL
 Add this URL in **Dashboard → Plugins → Repositories**:
@@ -9,17 +10,16 @@ Add this URL in **Dashboard → Plugins → Repositories**:
 https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 ```
 
-> **Unofficial Discord API notice:** This plugin connects to Discord's Gateway directly using a user token. Discord does not officially support user-token Gateway automation/RPC. Tokens are stored only on your Jellyfin server and are never returned to browsers in plain text.
-
 ## Features
+- **Official Discord Social SDK OAuth2 + PKCE:** One-click **Sign in with Discord** with automatic token refresh — no copying tokens from DevTools, no client secret, no forced sign-outs.
 - **All clients supported:** Subscribes to Jellyfin `ISessionManager` events (`PlaybackStart`, `PlaybackProgress`, `PlaybackStopped`).
-- **Movies, TV Episodes, Music, & Live TV:** Formats `Watching` (`type: 3`) and `Listening` (`type: 2`) cards with `Title (Year)`, `S01E01 · Episode Title`, progress bars (Unix ms timestamps), pause sync, and optional client name (`Watching on Jellyfin Origin`).
+- **Movies, TV Episodes, Music, & Live TV:** Formats `Watching` (`type: 3`) and `Listening` (`type: 2`) cards with `Title (Year)`, `S01E01 · Episode Title`, live progress bar (Unix ms timestamps), pause sync, and optional client name (`Watching on Jellyfin Origin`).
 - **Artwork proxy:** Uses Discord's `/applications/{appId}/external-assets` proxy with public HTTPS filtering (skips LAN/private/Tailscale URLs), IMDb poster fallback (`images.metahub.space`), and fallback logo icon.
-- **Lazy Gateway connections:** Only opens a user's WebSocket while they are actively playing media (or running the 30s test), rate-limits presence updates, and disconnects after 15 seconds idle once cleared.
+- **Lazy, rate-limited Gateway:** Connects only while a user is playing media (or running the 30s test), suppresses redundant progress-jitter updates (5 s drift tolerance), and disconnects after 15 s idle once cleared.
 - **Admin Dashboard + Optional Plugin Pages:**
   - Works out of the box via **Dashboard → Plugins → Discord RPC**.
-  - When **Plugin Pages** (`3.x`) is installed, automatically adds a **Discord RPC** entry to every user's menu so non-admin users can link and manage their own Discord presence.
-- **Duplicate prevention:** Per-user **Ignored Clients** list (comma-separated) so clients that run their own RPC don't conflict.
+  - When **Plugin Pages** (`3.x`) is installed, automatically adds a **Discord RPC** entry to every user's menu so non-admin users can sign in and manage their own presence.
+- **Duplicate prevention:** Per-user **Ignored Clients** list (comma-separated) so clients running their own RPC don't conflict.
 
 ## Installation
 1. In Jellyfin, open **Dashboard → Plugins → Repositories** and click **Add**.
@@ -30,52 +30,52 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 3. Go to **Dashboard → Plugins → Catalog**, find **Discord RPC** under **General**, click **Install**, and restart Jellyfin Server.
 4. *(Optional — for non-admin self-service)* Install **Plugin Pages** (v3+) and **File Transformation** so every Jellyfin user gets their own **Discord RPC** settings page in the user menu.
 
-## Getting Your Discord User Token
-1. Open https://discord.com/app in a desktop browser and sign in.
-2. Press `F12` (or `Ctrl+Shift+I` / `Cmd+Option+I`) to open Developer Tools and switch to the **Network** tab.
-3. Filter requests by `api/v` (or `messages`, `science`, or `@me`), then click around in Discord (e.g., switch channels) so a request appears.
-4. Click one of the requests to `discord.com/api/...`, open the **Headers** tab, scroll to **Request Headers**, and copy the value of `authorization` (without any quotes).
-
-> **Security warning:** Treat your Discord user token like your password — **never share it publicly**. JellyCord validates the token once against `GET https://discord.com/api/v10/users/@me`, saves it only inside your Jellyfin server's plugin configuration folder, and never sends it back in HTTP GET responses.
+## Discord Developer Portal Setup (One-Time, Server Admin)
+1. Open https://discord.com/developers/applications and select your application (default ID: `1213221150495342674`, or create your own app and name it whatever you want displayed on Discord, e.g. `Jellyfin`).
+2. Enable **Discord Social SDK** for the application so Discord grants the `sdk.social_layer_presence` scope.
+3. Open **OAuth2** in the left sidebar:
+   - Enable **Public Client** (PKCE — no client secret needed).
+   - Under **Redirects**, add your Jellyfin callback URL (shown with a **Copy** button at the top of **Dashboard → Plugins → Discord RPC**):
+     - Local testing: `http://localhost:8096/DiscordRpc/OAuth/Callback`
+     - Public/remote server: `https://your-jellyfin-domain.example/DiscordRpc/OAuth/Callback`
+   - Click **Save Changes**.
 
 ## Linking Your Discord Account
 
 ### Method 1 — Admin Dashboard (works out of the box)
 1. Open **Dashboard → Plugins → Discord RPC**.
-2. Under **Global Settings**, optionally set:
-   - **Default Discord Application ID** (defaults to `1213221150495342674`)
-   - **App Display Name** (shown as *Watching `<name>`* on Discord, defaults to `Jellyfin`)
-   - **Public Server URL** (optional — only needed if your server has a public HTTPS URL so Discord can fetch library posters directly)
-   - **Fallback Logo URL** (public HTTPS icon used when no poster is available)
-   - **Enable Plugin Pages self-service menu** (on by default)
-3. Click **Save Global Settings**.
-4. Under **User Configuration**, select the Jellyfin user from the dropdown, paste the Discord user token, adjust preferences, and click **Save User Settings**.
-5. Click **Send Test Presence (30s)** and check your Discord profile to confirm the *Watching* card appears.
+2. Under **Global Settings**, verify **Default Discord Application ID** (and optionally **App Display Name**, **Public Server URL** for posters, or **OAuth2 Redirect URI Override**), then click **Save Global Settings**.
+3. Under **User Configuration**, select the Jellyfin user from the dropdown and click **Sign in with Discord**.
+4. Authorize on Discord — you'll be redirected straight back to Jellyfin with your Discord username connected.
+5. Click **Send Test Presence (30s)** to verify your *Watching* card appears on Discord.
 
 ### Method 2 — Per-User Self-Service (with Plugin Pages)
 1. Sign in to Jellyfin Web as your user.
-2. Click your **User Avatar (top-right) → Discord RPC** (or open **Plugin Settings → Discord RPC** in the sidebar on classic themes).
-3. Paste your **Discord User Token**, choose your preferences, and click **Save Settings**.
-4. Click **Send Test Presence (30s)** to verify your presence appears on Discord.
+2. Click your **User Avatar (top-right) → Discord RPC** (or **Plugin Settings → Discord RPC** on classic themes).
+3. Click **Sign in with Discord** and authorize on Discord.
+4. Adjust your preferences, click **Save Settings**, and test with **Send Test Presence (30s)**.
 
 *(Direct URL fallback if your theme hides the menu item: `http://<your-server>/web/#/userpluginsettings.html?pageUrl=/DiscordRpc/UserPage`.)*
 
 ## Options & Troubleshooting
-- **Ignored Clients:** Comma-separated client name substrings (case-insensitive), e.g. `AFinity, Jellyfin Origin`. Use this if a client already runs its own Discord Rich Presence to avoid duplicate cards.
-- **Public Server URL & Posters:** Private, loopback, LAN, `.local`/`.lan`, and Tailscale/CGNAT (`100.64.0.0/10`) URLs are automatically skipped because Discord's image proxy cannot reach them. When skipped or unset, JellyCord falls back to IMDb posters (`images.metahub.space`) and the configured fallback logo URL.
-- **Member List Status Text:** Choose **App name** (shows *Watching Jellyfin*) or **Media title** (sets Discord `status_display_type: 2` so member lists display *Watching `<movie/show>`*).
-- **Custom Discord Application ID:** Leave blank to use the server default, or create your own app at https://discord.com/developers/applications (name it whatever you want displayed on Discord, e.g. `Jellyfin`) and paste its numeric **Application ID**.
-- **Status shows `Invalid token`:** Your Discord token expired or was invalidated (e.g., password change or logout). Grab a fresh token and save it again — JellyCord stops reconnect attempts automatically until you update it.
-- **Status stays `Idle`:** Normal! JellyCord connects lazily only while you are playing media or running **Send Test Presence (30s)**, and disconnects cleanly after 15 seconds idle once playback stops.
+- **`sdk.social_layer_presence` not granted:** Enable **Discord Social SDK** on your app in the Discord Developer Portal.
+- **Invalid OAuth2 redirect_uri:** Make sure the exact URL shown in JellyCord's **Dashboard → Plugins → Discord RPC** (including `http`/`https` and port) is listed under **OAuth2 → Redirects** in the Discord Developer Portal.
+- **Ignored Clients:** Comma-separated client name substrings (case-insensitive), e.g. `AFinity, Jellyfin Origin`, to prevent duplicate cards from clients with built-in RPC.
+- **Public Server URL & Posters:** Private, loopback, LAN, `.local`/`.lan`, and Tailscale/CGNAT (`100.64.0.0/10`) URLs are skipped automatically and fall back to IMDb posters (`images.metahub.space`) and the configured fallback logo URL.
+- **Member List Status Text:** Choose **App name** (*Watching Jellyfin*) or **Media title** (*Watching `<movie/show>`*, via Discord `status_display_type: 2`).
+- **Status stays `Idle`:** Normal! JellyCord connects lazily only while playing media or running **Send Test Presence (30s)**, and disconnects after 15 s idle once stopped.
 - **No activity showing in Discord:** Make sure Discord's **Settings → Activity Privacy → Share your detected activities with others** is enabled.
 - **Old UI after updating:** Hard-refresh the Jellyfin Web tab (`Ctrl+F5`) after restarting the server.
+
+## Upgrading from `1.x`
+`v2.0.0.0` removes the unofficial user-token auth method completely. After updating, click **Sign in with Discord** once per user to link via official OAuth2.
 
 ## Build & Test
 ```powershell
 .\.dotnet\dotnet.exe test -c Release
 .\build-release.ps1
 ```
-Output package: `dist\jellyfin-discord-rpc_1.0.0.0.zip` and updated `manifest.json`.
+Output package: `dist\jellyfin-discord-rpc_2.0.0.0.zip` and updated `manifest.json`.
 
 ## AI Usage Disclosure
 This project was designed and implemented with AI assistance (Antigravity).

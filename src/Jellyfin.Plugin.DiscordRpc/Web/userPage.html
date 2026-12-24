@@ -1,21 +1,27 @@
 <div id="discordRpcUserPage" class="verticalSection" style="max-width: 720px;">
     <h2 class="sectionTitle">Discord Rich Presence</h2>
     <p class="fieldDescription" style="margin-bottom: 1.25em;">
-        Link your Discord account to show what you are watching on any Jellyfin client.
-        Uses Discord's Gateway directly (<strong>unofficial</strong>). Your token is stored only on this server and never sent back to your browser.
+        Sign in with Discord's official OAuth2 flow (Social SDK) to show what you are watching on any Jellyfin client.
+        Tokens stay on this server and refresh automatically.
     </p>
 
-    <div id="drpcMeStatus" style="margin: 0 0 1.25em; padding: 0.75em 1em; border-radius: 6px; background: rgba(255,255,255,0.06); border-left: 3px solid #5865F2;">
+    <div id="drpcMeStatus" style="margin: 0 0 1em; padding: 0.75em 1em; border-radius: 6px; background: rgba(255,255,255,0.06); border-left: 3px solid #5865F2;">
         Loading status…
     </div>
 
-    <form id="drpcMeForm">
-        <div class="inputContainer">
-            <label class="inputLabel inputLabelUnfocused" for="drpcMeToken">Discord User Token</label>
-            <input id="drpcMeToken" type="password" is="emby-input" autocomplete="off" placeholder="Paste Discord user token" />
-            <div class="fieldDescription">Validated against Discord before saving. Leave blank to keep your currently linked token.</div>
-        </div>
+    <div style="display: flex; flex-wrap: wrap; gap: 0.75em; margin-bottom: 1.5em;">
+        <button id="drpcMeSignInBtn" is="emby-button" type="button" class="raised emby-button" style="background: #5865F2; color: #fff;">
+            <span>Sign in with Discord</span>
+        </button>
+        <button id="drpcMeTestBtn" is="emby-button" type="button" class="raised emby-button">
+            <span>Send Test Presence (30s)</span>
+        </button>
+        <button id="drpcMeDisconnectBtn" is="emby-button" type="button" class="raised button-delete emby-button">
+            <span>Disconnect Discord</span>
+        </button>
+    </div>
 
+    <form id="drpcMeForm">
         <div class="inputContainer">
             <label class="inputLabel inputLabelUnfocused" for="drpcMeCustomAppId">Custom Application ID (optional)</label>
             <input id="drpcMeCustomAppId" type="text" is="emby-input" placeholder="Leave blank for server default" />
@@ -70,15 +76,9 @@
             <div class="fieldDescription">Skip clients that already run their own Discord Rich Presence to avoid duplicates.</div>
         </div>
 
-        <div style="display: flex; flex-wrap: wrap; gap: 0.75em; margin-top: 1.25em;">
+        <div style="margin-top: 1.25em;">
             <button is="emby-button" type="submit" class="raised button-submit emby-button">
                 <span>Save Settings</span>
-            </button>
-            <button id="drpcMeTestBtn" is="emby-button" type="button" class="raised emby-button">
-                <span>Send Test Presence (30s)</span>
-            </button>
-            <button id="drpcMeDisconnectBtn" is="emby-button" type="button" class="raised button-delete emby-button">
-                <span>Disconnect Discord</span>
             </button>
         </div>
         <div id="drpcMeMsg" class="fieldDescription" style="margin-top: 0.9em;"></div>
@@ -87,11 +87,11 @@
 
 <script type="text/javascript">
     (function () {
-        const root = document.querySelector('#discordRpcUserPage');
+        var root = document.querySelector('#discordRpcUserPage');
         if (!root) return;
 
         function api(method, path, body) {
-            const opts = {
+            var opts = {
                 type: method,
                 url: ApiClient.getUrl(path),
                 dataType: 'json'
@@ -119,14 +119,12 @@
         }
 
         function render(u) {
-            root.querySelector('#drpcMeStatus').textContent = u.HasToken
+            root.querySelector('#drpcMeStatus').textContent = u.IsLinked
                 ? 'Status: ' + (u.DiscordUsername || 'Linked') + ' · ' + u.ConnectionStatus
                 : 'Status: Not linked';
-            var tokenEl = root.querySelector('#drpcMeToken');
-            tokenEl.value = '';
-            tokenEl.placeholder = u.HasToken
-                ? 'Token saved (paste a new token to replace)'
-                : 'Paste Discord user token';
+            root.querySelector('#drpcMeSignInBtn span').textContent = u.IsLinked
+                ? 'Reconnect Discord'
+                : 'Sign in with Discord';
             root.querySelector('#drpcMeCustomAppId').value = u.CustomApplicationId || '';
             root.querySelector('#drpcMeCustomAppId').placeholder = u.DefaultApplicationId
                 ? 'Default: ' + u.DefaultApplicationId
@@ -146,11 +144,26 @@
             });
         }
 
+        root.querySelector('#drpcMeSignInBtn').addEventListener('click', function () {
+            setMsg('Redirecting to Discord…');
+            api('POST', 'DiscordRpc/Me/OAuth/Start', {
+                Origin: window.location.origin,
+                ReturnUrl: window.location.href
+            }).then(function (resp) {
+                if (resp && resp.AuthorizeUrl) {
+                    window.location.href = resp.AuthorizeUrl;
+                } else {
+                    setMsg('Could not start Discord sign-in.');
+                }
+            }).catch(function (err) {
+                extractErrorMessage(err, 'Could not start Discord sign-in.').then(setMsg);
+            });
+        });
+
         root.querySelector('#drpcMeForm').addEventListener('submit', function (e) {
             e.preventDefault();
             setMsg('Saving…');
             api('POST', 'DiscordRpc/Me', {
-                DiscordToken: root.querySelector('#drpcMeToken').value.trim(),
                 CustomApplicationId: root.querySelector('#drpcMeCustomAppId').value.trim(),
                 Enabled: root.querySelector('#drpcMeEnabled').checked,
                 ShowWhenPaused: root.querySelector('#drpcMeShowPaused').checked,
@@ -163,7 +176,7 @@
                 render(u);
                 setMsg('Saved.');
             }).catch(function (err) {
-                extractErrorMessage(err, 'Failed to save settings. Check that your Discord token is valid.').then(setMsg);
+                extractErrorMessage(err, 'Failed to save settings.').then(setMsg);
             });
         });
 
@@ -173,7 +186,7 @@
                 setMsg('Test presence sent for 30 seconds.');
                 setTimeout(load, 2000);
             }).catch(function (err) {
-                extractErrorMessage(err, 'Link a valid Discord token first.').then(setMsg);
+                extractErrorMessage(err, 'Sign in with Discord first.').then(setMsg);
             });
         });
 

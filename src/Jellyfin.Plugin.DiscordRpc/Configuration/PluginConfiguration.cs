@@ -17,6 +17,12 @@ public class PluginConfiguration : BasePluginConfiguration
 
     public string PublicServerUrl { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Optional explicit OAuth2 redirect URI override.
+    /// When empty, defaults to PublicServerUrl (or current browser origin) + "/DiscordRpc/OAuth/Callback".
+    /// </summary>
+    public string OAuthRedirectUri { get; set; } = string.Empty;
+
     public string FallbackLogoUrl { get; set; } = BuiltInFallbackLogoUrl;
 
     public bool EnablePluginPages { get; set; } = true;
@@ -25,14 +31,20 @@ public class PluginConfiguration : BasePluginConfiguration
 }
 
 /// <summary>
-/// Per-user Discord Rich Presence configuration.
-/// DiscordToken is stored server-side only and never returned in HTTP GET responses.
+/// Per-user Discord Rich Presence configuration (official Discord Social SDK OAuth2).
+/// OAuth tokens are stored server-side only and never returned in HTTP GET responses.
 /// </summary>
 public class UserDiscordConfig
 {
     public Guid UserId { get; set; }
 
-    public string DiscordToken { get; set; } = string.Empty;
+    public string AccessToken { get; set; } = string.Empty;
+
+    public string RefreshToken { get; set; } = string.Empty;
+
+    public long TokenExpiresAtMs { get; set; }
+
+    public string OAuthClientId { get; set; } = string.Empty;
 
     public string DiscordUsername { get; set; } = string.Empty;
 

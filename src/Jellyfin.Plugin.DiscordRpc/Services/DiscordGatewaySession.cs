@@ -8,9 +8,8 @@ using Microsoft.Extensions.Logging;
 namespace Jellyfin.Plugin.DiscordRpc.Services;
 
 /// <summary>
-/// Manages one user's lazy Discord Gateway (v10) WebSocket connection.
-/// Connects only when an active activity is set, rate-limits OP 3 updates,
-/// and disconnects cleanly after 15 seconds idle once cleared.
+/// Manages one user's lazy Discord Gateway (v10) WebSocket connection using
+/// an official Discord Social SDK OAuth2 Bearer token (intents: 0).
 /// </summary>
 public sealed class DiscordGatewaySession : IAsyncDisposable
 {
@@ -21,52 +20,61 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
     private static readonly TimeSpan IdleDisconnectAfter = TimeSpan.FromSeconds(15);
 
     private readonly Guid _userId;
+    private readonly Func<CancellationToken, Task<string?>> _refreshTokenAsync;
     private readonly ILogger _logger;
     private readonly object _stateLock = new();
     private readonly SemaphoreSlim _signal = new(0, 1);
     private readonly CancellationTokenSource _cts = new();
     private readonly Task _loopTask;
 
-    private string _token;
+    private string _accessToken;
     private bool _enabled;
     private bool _authError;
+    private bool _attemptedRefreshOn4004;
     private long _configGeneration;
     private string? _desiredActivityJson;
     private long _desiredVersion;
     private volatile string _status = "Idle";
 
-    public DiscordGatewaySession(Guid userId, string token, bool enabled, ILogger logger)
+    public DiscordGatewaySession(
+        Guid userId,
+        string accessToken,
+        bool enabled,
+        Func<CancellationToken, Task<string?>> refreshTokenAsync,
+        ILogger logger)
     {
         _userId = userId;
-        _token = token;
+        _accessToken = accessToken;
         _enabled = enabled;
+        _refreshTokenAsync = refreshTokenAsync;
         _logger = logger;
-        _status = enabled && !string.IsNullOrEmpty(token) ? "Idle" : "Off";
+        _status = enabled && !string.IsNullOrEmpty(accessToken) ? "Idle" : "Off";
         _loopTask = Task.Run(RunAsync);
     }
 
     public string Status => _status;
 
-    public void UpdateConfig(string token, bool enabled)
+    public void UpdateConfig(string accessToken, bool enabled)
     {
         lock (_stateLock)
         {
-            var tokenChanged = !string.Equals(_token, token, StringComparison.Ordinal);
+            var tokenChanged = !string.Equals(_accessToken, accessToken, StringComparison.Ordinal);
             var enabledChanged = _enabled != enabled;
             if (!tokenChanged && !enabledChanged)
             {
                 return;
             }
 
-            _token = token;
+            _accessToken = accessToken;
             _enabled = enabled;
             if (tokenChanged)
             {
                 _authError = false;
+                _attemptedRefreshOn4004 = false;
             }
 
             _configGeneration++;
-            if (!enabled || string.IsNullOrEmpty(token))
+            if (!enabled || string.IsNullOrEmpty(accessToken))
             {
                 _desiredActivityJson = null;
                 _desiredVersion++;
@@ -151,7 +159,7 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
             long gen;
             lock (_stateLock)
             {
-                token = _token;
+                token = _accessToken;
                 enabled = _enabled;
                 authErr = _authError;
                 gen = _configGeneration;
@@ -170,7 +178,6 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
 
             if (authErr)
             {
-                _status = "Invalid token";
                 await WaitSignalAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
                 continue;
             }
@@ -187,7 +194,7 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
             var targetUrl = canResume ? EnsureGatewayQuery(resumeUrl!) : DefaultGatewayUrl;
 
             using var ws = new ClientWebSocket();
-            ws.Options.SetRequestHeader("User-Agent", DiscordApiClient.BrowserUserAgent);
+            ws.Options.SetRequestHeader("User-Agent", DiscordOAuthClient.OAuthUserAgent);
 
             try
             {
@@ -214,6 +221,7 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
             var lastPresenceSendAt = DateTimeOffset.MinValue;
             DateTimeOffset? idleSince = null;
             var shouldReconnect = false;
+            var tryRefreshAfterClose = false;
             var fatalAuth = false;
 
             using var connCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
@@ -232,7 +240,7 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
                         curGen = _configGeneration;
                         curVer = _desiredVersion;
                         curActivity = _desiredActivityJson;
-                        disabledNow = !_enabled || string.IsNullOrEmpty(_token) || _authError;
+                        disabledNow = !_enabled || string.IsNullOrEmpty(_accessToken) || _authError;
                     }
 
                     if (disabledNow || curGen != gen)
@@ -309,13 +317,23 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
                             ws.CloseStatusDescription);
                         if (closeCode == 4004)
                         {
+                            sessionId = null;
+                            resumeUrl = null;
+                            lastSeq = null;
                             lock (_stateLock)
                             {
-                                _authError = true;
+                                if (!_attemptedRefreshOn4004)
+                                {
+                                    _attemptedRefreshOn4004 = true;
+                                    tryRefreshAfterClose = true;
+                                }
+                                else
+                                {
+                                    _authError = true;
+                                    _status = "Authorization expired";
+                                    fatalAuth = true;
+                                }
                             }
-
-                            _status = "Invalid token";
-                            fatalAuth = true;
                         }
                         else if (closeCode is 4001 or 4002 or 4010 or 4011 or 4012 or 4013 or 4014)
                         {
@@ -431,6 +449,11 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
                             backoffSec = 3;
                             lastSentVersion = 0;
                             lastPresenceSendAt = DateTimeOffset.MinValue;
+                            lock (_stateLock)
+                            {
+                                _attemptedRefreshOn4004 = false;
+                            }
+
                             _status = "Connected";
                             _logger.LogInformation("Discord Gateway READY for user {UserId}", _userId);
                             break;
@@ -440,6 +463,11 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
                             backoffSec = 3;
                             lastSentVersion = 0;
                             lastPresenceSendAt = DateTimeOffset.MinValue;
+                            lock (_stateLock)
+                            {
+                                _attemptedRefreshOn4004 = false;
+                            }
+
                             _status = "Connected";
                             _logger.LogInformation("Discord Gateway RESUMED for user {UserId}", _userId);
                             break;
@@ -483,7 +511,36 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
                 }
             }
 
-            if (_cts.IsCancellationRequested || fatalAuth)
+            if (_cts.IsCancellationRequested)
+            {
+                break;
+            }
+
+            if (tryRefreshAfterClose)
+            {
+                _logger.LogInformation("Attempting OAuth2 token refresh after Gateway 4004 for user {UserId}", _userId);
+                var refreshed = await _refreshTokenAsync(_cts.Token).ConfigureAwait(false);
+                if (!string.IsNullOrEmpty(refreshed))
+                {
+                    lock (_stateLock)
+                    {
+                        _accessToken = refreshed;
+                        _authError = false;
+                    }
+
+                    continue;
+                }
+
+                lock (_stateLock)
+                {
+                    _authError = true;
+                }
+
+                _status = "Authorization expired";
+                continue;
+            }
+
+            if (fatalAuth)
             {
                 continue;
             }
@@ -492,7 +549,7 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
             {
                 lock (_stateLock)
                 {
-                    if (!_enabled || string.IsNullOrEmpty(_token) || _authError || _desiredActivityJson is null)
+                    if (!_enabled || string.IsNullOrEmpty(_accessToken) || _authError || _desiredActivityJson is null)
                     {
                         continue;
                     }
@@ -601,21 +658,20 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
         return SendJsonAsync(ws, $"{{\"op\":1,\"d\":{d}}}", ct);
     }
 
-    private static Task SendIdentifyAsync(ClientWebSocket ws, string token, CancellationToken ct)
+    private static Task SendIdentifyAsync(ClientWebSocket ws, string accessToken, CancellationToken ct)
     {
         var payload = new JsonObject
         {
             ["op"] = 2,
             ["d"] = new JsonObject
             {
-                ["token"] = token,
+                ["token"] = $"Bearer {accessToken}",
                 ["compress"] = false,
-                ["capabilities"] = 65,
-                ["large_threshold"] = 100,
+                ["intents"] = 0,
                 ["properties"] = new JsonObject
                 {
-                    ["os"] = "Windows",
-                    ["browser"] = "Discord Client",
+                    ["os"] = "Linux",
+                    ["browser"] = "JellyCord",
                     ["device"] = "JellyCord",
                 },
             },
@@ -623,14 +679,14 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
         return SendJsonAsync(ws, payload.ToJsonString(), ct);
     }
 
-    private static Task SendResumeAsync(ClientWebSocket ws, string token, string sessionId, long seq, CancellationToken ct)
+    private static Task SendResumeAsync(ClientWebSocket ws, string accessToken, string sessionId, long seq, CancellationToken ct)
     {
         var payload = new JsonObject
         {
             ["op"] = 6,
             ["d"] = new JsonObject
             {
-                ["token"] = token,
+                ["token"] = $"Bearer {accessToken}",
                 ["session_id"] = sessionId,
                 ["seq"] = seq,
             },

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
 using Jellyfin.Plugin.DiscordRpc.Configuration;
 using Jellyfin.Plugin.DiscordRpc.Models;
 using Microsoft.Extensions.Logging;
@@ -8,18 +9,25 @@ namespace Jellyfin.Plugin.DiscordRpc.Services;
 public sealed class DiscordRpcManager
 {
     private const string TestSessionId = "__discord_rpc_test__";
+    private const long ExpiryBufferMs = 5L * 60_000L;
     private static readonly TimeSpan StaleSessionAge = TimeSpan.FromMinutes(3);
 
+    private readonly DiscordOAuthClient _oauthClient;
     private readonly DiscordArtworkResolver _artworkResolver;
     private readonly ILogger<DiscordRpcManager> _logger;
     private readonly ConcurrentDictionary<Guid, DiscordGatewaySession> _gateways = new();
     private readonly ConcurrentDictionary<Guid, object> _userLocks = new();
+    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _refreshLocks = new();
     private readonly ConcurrentDictionary<Guid, Dictionary<string, PlaybackSnapshot>> _sessions = new();
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _testTimers = new();
-    private readonly ConcurrentDictionary<Guid, System.Text.Json.Nodes.JsonObject?> _lastSentActivities = new();
+    private readonly ConcurrentDictionary<Guid, JsonObject?> _lastSentActivities = new();
 
-    public DiscordRpcManager(DiscordArtworkResolver artworkResolver, ILogger<DiscordRpcManager> logger)
+    public DiscordRpcManager(
+        DiscordOAuthClient oauthClient,
+        DiscordArtworkResolver artworkResolver,
+        ILogger<DiscordRpcManager> logger)
     {
+        _oauthClient = oauthClient;
         _artworkResolver = artworkResolver;
         _logger = logger;
     }
@@ -27,7 +35,7 @@ public sealed class DiscordRpcManager
     public string GetStatus(Guid userId)
     {
         var cfg = Plugin.Instance?.GetUserConfigSnapshot(userId);
-        if (cfg is null || string.IsNullOrEmpty(cfg.DiscordToken))
+        if (cfg is null || string.IsNullOrEmpty(cfg.AccessToken))
         {
             return "Not linked";
         }
@@ -102,10 +110,9 @@ public sealed class DiscordRpcManager
 
     public Task SendTestPresenceAsync(Guid userId)
     {
-        var plugin = Plugin.Instance;
-        var global = plugin?.ReadConfigSnapshot();
+        var global = Plugin.Instance?.ReadConfigSnapshot();
         var userCfg = global?.Users.FirstOrDefault(u => u.UserId == userId);
-        if (userCfg is null || string.IsNullOrEmpty(userCfg.DiscordToken))
+        if (userCfg is null || string.IsNullOrEmpty(userCfg.AccessToken))
         {
             return Task.CompletedTask;
         }
@@ -147,17 +154,84 @@ public sealed class DiscordRpcManager
         return Task.CompletedTask;
     }
 
+    public async Task<string?> EnsureFreshAccessTokenAsync(Guid userId, bool forceRefresh, CancellationToken cancellationToken)
+    {
+        var sem = _refreshLocks.GetOrAdd(userId, _ => new SemaphoreSlim(1, 1));
+        await sem.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var plugin = Plugin.Instance;
+            var global = plugin?.ReadConfigSnapshot();
+            var userCfg = global?.Users.FirstOrDefault(u => u.UserId == userId);
+            if (plugin is null || global is null || userCfg is null)
+            {
+                return null;
+            }
+
+            var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var notExpiring = !string.IsNullOrEmpty(userCfg.AccessToken) &&
+                              (userCfg.TokenExpiresAtMs == 0 || userCfg.TokenExpiresAtMs > nowMs + ExpiryBufferMs);
+            if (!forceRefresh && notExpiring)
+            {
+                return userCfg.AccessToken;
+            }
+
+            if (string.IsNullOrEmpty(userCfg.RefreshToken))
+            {
+                return notExpiring ? userCfg.AccessToken : null;
+            }
+
+            var clientId = ResolveClientId(global, userCfg);
+            var refreshed = await _oauthClient.RefreshTokenAsync(clientId, userCfg.RefreshToken, cancellationToken)
+                .ConfigureAwait(false);
+            if (!refreshed.Ok || string.IsNullOrEmpty(refreshed.AccessToken))
+            {
+                _logger.LogWarning("OAuth2 refresh failed for user {UserId}: {Error}", userId, refreshed.Error);
+                return null;
+            }
+
+            plugin.UpdateConfig(cfg =>
+            {
+                var u = Plugin.GetOrCreateUser(cfg, userId);
+                u.AccessToken = refreshed.AccessToken;
+                u.RefreshToken = refreshed.RefreshToken;
+                u.TokenExpiresAtMs = refreshed.ExpiresAtMs;
+                u.OAuthClientId = refreshed.ClientId;
+                return u;
+            });
+
+            if (_gateways.TryGetValue(userId, out var gw))
+            {
+                gw.UpdateConfig(refreshed.AccessToken, userCfg.Enabled);
+            }
+
+            _logger.LogInformation("Refreshed Discord OAuth2 token for user {UserId}", userId);
+            return refreshed.AccessToken;
+        }
+        finally
+        {
+            sem.Release();
+        }
+    }
+
     public async Task ReloadUserAsync(Guid userId)
     {
         var cfg = Plugin.Instance?.GetUserConfigSnapshot(userId);
-        if (cfg is null || string.IsNullOrEmpty(cfg.DiscordToken))
+        if (cfg is null || string.IsNullOrEmpty(cfg.AccessToken))
         {
             await DisconnectUserAsync(userId).ConfigureAwait(false);
             return;
         }
 
-        var gw = _gateways.GetOrAdd(userId, id => new DiscordGatewaySession(id, cfg.DiscordToken, cfg.Enabled, _logger));
-        gw.UpdateConfig(cfg.DiscordToken, cfg.Enabled);
+        var gw = _gateways.GetOrAdd(
+            userId,
+            id => new DiscordGatewaySession(
+                id,
+                cfg.AccessToken,
+                cfg.Enabled,
+                ct => EnsureFreshAccessTokenAsync(id, forceRefresh: true, ct),
+                _logger));
+        gw.UpdateConfig(cfg.AccessToken, cfg.Enabled);
         _lastSentActivities.TryRemove(userId, out _);
         await RefreshUserPresenceAsync(userId).ConfigureAwait(false);
     }
@@ -206,6 +280,23 @@ public sealed class DiscordRpcManager
         }
     }
 
+    private static string ResolveClientId(PluginConfiguration global, UserDiscordConfig userCfg)
+    {
+        if (!string.IsNullOrWhiteSpace(userCfg.OAuthClientId) && DiscordPresenceFormatter.IsValidAppId(userCfg.OAuthClientId))
+        {
+            return userCfg.OAuthClientId.Trim();
+        }
+
+        if (DiscordPresenceFormatter.IsValidAppId(userCfg.CustomApplicationId))
+        {
+            return userCfg.CustomApplicationId.Trim();
+        }
+
+        return DiscordPresenceFormatter.IsValidAppId(global.DefaultApplicationId)
+            ? global.DefaultApplicationId.Trim()
+            : PluginConfiguration.BuiltInApplicationId;
+    }
+
     private void RemoveSessionInternal(Guid userId, string sessionId)
     {
         if (!_sessions.TryGetValue(userId, out var dict))
@@ -235,50 +326,63 @@ public sealed class DiscordRpcManager
         {
             var global = Plugin.Instance?.ReadConfigSnapshot();
             var userCfg = global?.Users.FirstOrDefault(u => u.UserId == userId);
-            if (global is null || userCfg is null || string.IsNullOrEmpty(userCfg.DiscordToken) || !userCfg.Enabled)
+            if (global is null || userCfg is null || string.IsNullOrEmpty(userCfg.AccessToken) || !userCfg.Enabled)
             {
                 _lastSentActivities.TryRemove(userId, out _);
                 if (_gateways.TryGetValue(userId, out var existing))
                 {
-                    existing.UpdateConfig(userCfg?.DiscordToken ?? string.Empty, userCfg?.Enabled ?? false);
+                    existing.UpdateConfig(userCfg?.AccessToken ?? string.Empty, userCfg?.Enabled ?? false);
                     existing.SetActivity(null);
                 }
 
                 return;
             }
 
-            var gw = _gateways.GetOrAdd(userId, id => new DiscordGatewaySession(id, userCfg.DiscordToken, userCfg.Enabled, _logger));
-            gw.UpdateConfig(userCfg.DiscordToken, userCfg.Enabled);
-
             PlaybackSnapshot? active = PickBestSession(userId, userCfg);
             if (active is null)
             {
                 _lastSentActivities.TryRemove(userId, out _);
-                gw.SetActivity(null);
+                if (_gateways.TryGetValue(userId, out var existing))
+                {
+                    existing.SetActivity(null);
+                }
+
                 return;
             }
+
+            var accessToken = await EnsureFreshAccessTokenAsync(userId, forceRefresh: false, CancellationToken.None)
+                .ConfigureAwait(false);
+            if (string.IsNullOrEmpty(accessToken))
+            {
+                return;
+            }
+
+            var gw = _gateways.GetOrAdd(
+                userId,
+                id => new DiscordGatewaySession(
+                    id,
+                    accessToken,
+                    userCfg.Enabled,
+                    ct => EnsureFreshAccessTokenAsync(id, forceRefresh: true, ct),
+                    _logger));
+            gw.UpdateConfig(accessToken, userCfg.Enabled);
 
             string? largeAsset = null;
             string? smallAsset = null;
             if (userCfg.ShowArtwork)
             {
-                var appId = DiscordPresenceFormatter.IsValidAppId(userCfg.CustomApplicationId)
-                    ? userCfg.CustomApplicationId.Trim()
-                    : DiscordPresenceFormatter.IsValidAppId(global.DefaultApplicationId)
-                        ? global.DefaultApplicationId.Trim()
-                        : PluginConfiguration.BuiltInApplicationId;
-
+                var appId = ResolveClientId(global, userCfg);
                 using var artCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 var posterUrl = DiscordPresenceFormatter.PickArtworkUrl(active, global.PublicServerUrl);
                 if (!string.IsNullOrWhiteSpace(posterUrl))
                 {
-                    largeAsset = await _artworkResolver.ResolveAsync(appId, userCfg.DiscordToken, posterUrl, artCts.Token)
+                    largeAsset = await _artworkResolver.ResolveAsync(appId, accessToken, posterUrl, artCts.Token)
                         .ConfigureAwait(false);
                 }
 
                 if (!string.IsNullOrWhiteSpace(global.FallbackLogoUrl))
                 {
-                    smallAsset = await _artworkResolver.ResolveAsync(appId, userCfg.DiscordToken, global.FallbackLogoUrl, artCts.Token)
+                    smallAsset = await _artworkResolver.ResolveAsync(appId, accessToken, global.FallbackLogoUrl, artCts.Token)
                         .ConfigureAwait(false);
                 }
             }

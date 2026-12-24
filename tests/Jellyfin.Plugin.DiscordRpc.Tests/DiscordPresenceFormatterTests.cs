@@ -8,18 +8,6 @@ namespace Jellyfin.Plugin.DiscordRpc.Tests;
 public class DiscordPresenceFormatterTests
 {
     [Theory]
-    [InlineData("  \"abcdefghijklmnopqrstuvwxyz123456\"  ", "abcdefghijklmnopqrstuvwxyz123456")]
-    [InlineData("'abcdefghijklmnopqrstuvwxyz123456'", "abcdefghijklmnopqrstuvwxyz123456")]
-    [InlineData("short", "")]
-    [InlineData("has spaces inside token 1234567890", "")]
-    [InlineData("", "")]
-    [InlineData(null, "")]
-    public void SanitizeToken_ValidatesAndTrims(string? raw, string expected)
-    {
-        Assert.Equal(expected, DiscordPresenceFormatter.SanitizeToken(raw));
-    }
-
-    [Theory]
     [InlineData("1213221150495342674", true)]
     [InlineData("12345", false)]
     [InlineData("158572372008789618a", false)]
