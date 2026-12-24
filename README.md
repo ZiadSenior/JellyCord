@@ -32,7 +32,8 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 
 ## Discord Developer Portal Setup (One-Time, Server Admin)
 1. Open https://discord.com/developers/applications and select your application (default ID: `1213221150495342674`, or create your own app and name it whatever you want displayed on Discord, e.g. `Jellyfin`).
-2. Enable **Discord Social SDK** for the application so Discord grants the `sdk.social_layer_presence` scope.
+   - **Important:** Discord requires the application to belong to a **Developer Team** before Social SDK scopes work. If it is currently a personal app, go to **Teams → New Team**, create a team, and transfer the app to that team first.
+2. In the left sidebar, open **Discord Social SDK → Getting Started** and enable **Discord Social SDK** for the application so Discord grants the `sdk.social_layer_presence` scope.
 3. Open **OAuth2** in the left sidebar:
    - Enable **Public Client** (PKCE — no client secret needed).
    - Under **Redirects**, add your Jellyfin callback URL (shown with a **Copy** button at the top of **Dashboard → Plugins → Discord RPC**):
@@ -58,7 +59,7 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 *(Direct URL fallback if your theme hides the menu item: `http://<your-server>/web/#/userpluginsettings.html?pageUrl=/DiscordRpc/UserPage`.)*
 
 ## Options & Troubleshooting
-- **`sdk.social_layer_presence` not granted:** Enable **Discord Social SDK** on your app in the Discord Developer Portal.
+- **`sdk.social_layer_presence` not granted / `"The requested scope is invalid, unknown, or malformed."`:** This usually means either the application is still a **personal app** (transfer it to a **Developer Team** under **Teams → New Team**) or **Discord Social SDK** has not been enabled yet under **Discord Social SDK → Getting Started** in the Discord Developer Portal.
 - **Invalid OAuth2 redirect_uri:** Make sure the exact URL shown in JellyCord's **Dashboard → Plugins → Discord RPC** (including `http`/`https` and port) is listed under **OAuth2 → Redirects** in the Discord Developer Portal.
 - **Ignored Clients:** Comma-separated client name substrings (case-insensitive), e.g. `AFinity, Jellyfin Origin`, to prevent duplicate cards from clients with built-in RPC.
 - **Public Server URL & Posters:** Private, loopback, LAN, `.local`/`.lan`, and Tailscale/CGNAT (`100.64.0.0/10`) URLs are skipped automatically and fall back to IMDb posters (`images.metahub.space`) and the configured fallback logo URL.
