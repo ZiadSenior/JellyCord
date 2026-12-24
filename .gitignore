@@ -1,0 +1,9 @@
+.dotnet/
+.dotnet-install.ps1
+bin/
+obj/
+dist/
+.vs/
+*.user
+*.suo
+*.cache

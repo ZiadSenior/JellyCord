@@ -1,0 +1,180 @@
+<div id="discordRpcUserPage" class="verticalSection" style="max-width: 720px;">
+    <h2 class="sectionTitle">Discord Rich Presence</h2>
+    <p class="fieldDescription" style="margin-bottom: 1.25em;">
+        Link your Discord account to show what you are watching on any Jellyfin client.
+        Uses Discord's Gateway directly (<strong>unofficial</strong>). Your token is stored only on this server and never sent back to your browser.
+    </p>
+
+    <div id="drpcMeStatus" style="margin: 0 0 1.25em; padding: 0.75em 1em; border-radius: 6px; background: rgba(255,255,255,0.06); border-left: 3px solid #5865F2;">
+        Loading status…
+    </div>
+
+    <form id="drpcMeForm">
+        <div class="inputContainer">
+            <label class="inputLabel inputLabelUnfocused" for="drpcMeToken">Discord User Token</label>
+            <input id="drpcMeToken" type="password" is="emby-input" autocomplete="off" placeholder="Paste Discord user token" />
+            <div class="fieldDescription">Validated against Discord before saving. Leave blank to keep your currently linked token.</div>
+        </div>
+
+        <div class="inputContainer">
+            <label class="inputLabel inputLabelUnfocused" for="drpcMeCustomAppId">Custom Application ID (optional)</label>
+            <input id="drpcMeCustomAppId" type="text" is="emby-input" placeholder="Leave blank for server default" />
+        </div>
+
+        <div class="checkboxContainer">
+            <label class="emby-checkbox-label">
+                <input id="drpcMeEnabled" type="checkbox" is="emby-checkbox" />
+                <span>Enable Discord RPC</span>
+            </label>
+        </div>
+
+        <div class="checkboxContainer">
+            <label class="emby-checkbox-label">
+                <input id="drpcMeShowPaused" type="checkbox" is="emby-checkbox" />
+                <span>Show presence when paused</span>
+            </label>
+        </div>
+
+        <div class="checkboxContainer">
+            <label class="emby-checkbox-label">
+                <input id="drpcMeShowProgress" type="checkbox" is="emby-checkbox" />
+                <span>Show progress bar (timestamps)</span>
+            </label>
+        </div>
+
+        <div class="checkboxContainer">
+            <label class="emby-checkbox-label">
+                <input id="drpcMeShowArtwork" type="checkbox" is="emby-checkbox" />
+                <span>Show poster &amp; logo artwork</span>
+            </label>
+        </div>
+
+        <div class="checkboxContainer">
+            <label class="emby-checkbox-label">
+                <input id="drpcMeShowClient" type="checkbox" is="emby-checkbox" />
+                <span>Show client name (e.g. "Watching on Jellyfin Web")</span>
+            </label>
+        </div>
+
+        <div class="selectContainer">
+            <label class="selectLabel" for="drpcMeDisplayMode">Member List Status Text</label>
+            <select id="drpcMeDisplayMode" is="emby-select">
+                <option value="app">App name</option>
+                <option value="title">Media title</option>
+            </select>
+        </div>
+
+        <div class="inputContainer">
+            <label class="inputLabel inputLabelUnfocused" for="drpcMeIgnoredClients">Ignored Clients (comma-separated)</label>
+            <input id="drpcMeIgnoredClients" type="text" is="emby-input" placeholder="e.g. AFinity, Jellyfin Origin" />
+            <div class="fieldDescription">Skip clients that already run their own Discord Rich Presence to avoid duplicates.</div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 0.75em; margin-top: 1.25em;">
+            <button is="emby-button" type="submit" class="raised button-submit emby-button">
+                <span>Save Settings</span>
+            </button>
+            <button id="drpcMeTestBtn" is="emby-button" type="button" class="raised emby-button">
+                <span>Send Test Presence (30s)</span>
+            </button>
+            <button id="drpcMeDisconnectBtn" is="emby-button" type="button" class="raised button-delete emby-button">
+                <span>Disconnect Discord</span>
+            </button>
+        </div>
+        <div id="drpcMeMsg" class="fieldDescription" style="margin-top: 0.9em;"></div>
+    </form>
+</div>
+
+<script type="text/javascript">
+    (function () {
+        const root = document.querySelector('#discordRpcUserPage');
+        if (!root) return;
+
+        function api(method, path, body) {
+            const opts = {
+                type: method,
+                url: ApiClient.getUrl(path),
+                dataType: 'json'
+            };
+            if (body !== undefined) {
+                opts.data = JSON.stringify(body);
+                opts.contentType = 'application/json';
+            }
+            return ApiClient.ajax(opts);
+        }
+
+        function setMsg(text) {
+            root.querySelector('#drpcMeMsg').textContent = text;
+        }
+
+        function render(u) {
+            const who = u.HasToken ? (u.DiscordUsername || 'Linked') : 'Not linked';
+            root.querySelector('#drpcMeStatus').textContent = `Status: ${who} · ${u.ConnectionStatus}`;
+            const tokenEl = root.querySelector('#drpcMeToken');
+            tokenEl.value = '';
+            tokenEl.placeholder = u.HasToken
+                ? 'Token saved (paste a new token to replace)'
+                : 'Paste Discord user token';
+            root.querySelector('#drpcMeCustomAppId').value = u.CustomApplicationId || '';
+            root.querySelector('#drpcMeCustomAppId').placeholder = u.DefaultApplicationId
+                ? `Default: ${u.DefaultApplicationId}`
+                : 'Leave blank for server default';
+            root.querySelector('#drpcMeEnabled').checked = !!u.Enabled;
+            root.querySelector('#drpcMeShowPaused').checked = !!u.ShowWhenPaused;
+            root.querySelector('#drpcMeShowProgress').checked = !!u.ShowProgressBar;
+            root.querySelector('#drpcMeShowArtwork').checked = !!u.ShowArtwork;
+            root.querySelector('#drpcMeShowClient').checked = !!u.ShowClientName;
+            root.querySelector('#drpcMeDisplayMode').value = u.StatusDisplayMode === 'title' ? 'title' : 'app';
+            root.querySelector('#drpcMeIgnoredClients').value = u.IgnoredClients || '';
+        }
+
+        function load() {
+            return api('GET', 'DiscordRpc/Me').then(render).catch(function () {
+                root.querySelector('#drpcMeStatus').textContent = 'Could not load Discord RPC status.';
+            });
+        }
+
+        root.querySelector('#drpcMeForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+            setMsg('Saving…');
+            api('POST', 'DiscordRpc/Me', {
+                DiscordToken: root.querySelector('#drpcMeToken').value.trim(),
+                CustomApplicationId: root.querySelector('#drpcMeCustomAppId').value.trim(),
+                Enabled: root.querySelector('#drpcMeEnabled').checked,
+                ShowWhenPaused: root.querySelector('#drpcMeShowPaused').checked,
+                ShowProgressBar: root.querySelector('#drpcMeShowProgress').checked,
+                ShowArtwork: root.querySelector('#drpcMeShowArtwork').checked,
+                ShowClientName: root.querySelector('#drpcMeShowClient').checked,
+                StatusDisplayMode: root.querySelector('#drpcMeDisplayMode').value,
+                IgnoredClients: root.querySelector('#drpcMeIgnoredClients').value.trim()
+            }).then(function (u) {
+                render(u);
+                setMsg('Saved.');
+            }).catch(function () {
+                setMsg('Failed to save settings. Check that your Discord token is valid.');
+            });
+        });
+
+        root.querySelector('#drpcMeTestBtn').addEventListener('click', function () {
+            setMsg('Sending test presence…');
+            api('POST', 'DiscordRpc/Me/Test').then(function () {
+                setMsg('Test presence sent for 30 seconds.');
+                setTimeout(load, 2000);
+            }).catch(function () {
+                setMsg('Link a valid Discord token first.');
+            });
+        });
+
+        root.querySelector('#drpcMeDisconnectBtn').addEventListener('click', function () {
+            setMsg('Disconnecting…');
+            api('POST', 'DiscordRpc/Me/Disconnect').then(function () {
+                setMsg('Discord disconnected.');
+                return load();
+            }).catch(function () {
+                setMsg('Failed to disconnect.');
+            });
+        });
+
+        load();
+    })();
+</script>

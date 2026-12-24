@@ -1,0 +1,190 @@
+using Jellyfin.Plugin.DiscordRpc.Configuration;
+using Jellyfin.Plugin.DiscordRpc.Models;
+using Jellyfin.Plugin.DiscordRpc.Services;
+using Xunit;
+
+namespace Jellyfin.Plugin.DiscordRpc.Tests;
+
+public class DiscordPresenceFormatterTests
+{
+    [Theory]
+    [InlineData("  \"abcdefghijklmnopqrstuvwxyz123456\"  ", "abcdefghijklmnopqrstuvwxyz123456")]
+    [InlineData("'abcdefghijklmnopqrstuvwxyz123456'", "abcdefghijklmnopqrstuvwxyz123456")]
+    [InlineData("short", "")]
+    [InlineData("has spaces inside token 1234567890", "")]
+    [InlineData("", "")]
+    [InlineData(null, "")]
+    public void SanitizeToken_ValidatesAndTrims(string? raw, string expected)
+    {
+        Assert.Equal(expected, DiscordPresenceFormatter.SanitizeToken(raw));
+    }
+
+    [Theory]
+    [InlineData("1585723720087896188", true)]
+    [InlineData("12345", false)]
+    [InlineData("158572372008789618a", false)]
+    [InlineData("", false)]
+    public void IsValidAppId_ValidatesDigitsAndLength(string raw, bool expected)
+    {
+        Assert.Equal(expected, DiscordPresenceFormatter.IsValidAppId(raw));
+    }
+
+    [Theory]
+    [InlineData("Jellyfin Origin", "AFinity, jellyfin origin", true)]
+    [InlineData("AFinity Android", "AFinity", true)]
+    [InlineData("Jellyfin Web", "AFinity, Swiftfin", false)]
+    [InlineData("Jellyfin Web", "", false)]
+    public void IsClientIgnored_MatchesCaseInsensitiveSubstrings(string client, string csv, bool expected)
+    {
+        Assert.Equal(expected, DiscordPresenceFormatter.IsClientIgnored(client, csv));
+    }
+
+    [Theory]
+    [InlineData("https://jellyfin.example.com", true)]
+    [InlineData("https://images.metahub.space/poster/small/tt0816692/img", true)]
+    [InlineData("https://172.32.0.1", true)]
+    [InlineData("https://100.63.0.1", true)]
+    [InlineData("http://localhost:8096", false)]
+    [InlineData("http://127.0.0.1:8096", false)]
+    [InlineData("http://192.168.1.50:8096", false)]
+    [InlineData("http://10.0.0.5:8096", false)]
+    [InlineData("http://172.16.0.1:8096", false)]
+    [InlineData("http://172.31.255.255:8096", false)]
+    [InlineData("http://100.64.1.2:8096", false)]
+    [InlineData("http://100.127.255.254:8096", false)]
+    [InlineData("http://169.254.1.1:8096", false)]
+    [InlineData("http://nas.local:8096", false)]
+    [InlineData("http://jf.lan", false)]
+    [InlineData("http://jf.internal", false)]
+    [InlineData("ftp://example.com", false)]
+    [InlineData("", false)]
+    public void IsPublicHttpUrl_FiltersPrivateAddresses(string url, bool expected)
+    {
+        Assert.Equal(expected, DiscordPresenceFormatter.IsPublicHttpUrl(url));
+    }
+
+    [Fact]
+    public void PickArtworkUrl_PrefersPublicServerThenImdbFallback()
+    {
+        var pb = new PlaybackSnapshot
+        {
+            IsActive = true,
+            PosterItemId = "abc123",
+            ImdbId = "tt0816692",
+        };
+
+        Assert.Equal(
+            "https://jf.example.com/Items/abc123/Images/Primary?maxWidth=512",
+            DiscordPresenceFormatter.PickArtworkUrl(pb, "https://jf.example.com/"));
+
+        Assert.Equal(
+            "https://images.metahub.space/poster/small/tt0816692/img",
+            DiscordPresenceFormatter.PickArtworkUrl(pb, "http://192.168.1.50:8096"));
+
+        var noImdb = pb with { ImdbId = null };
+        Assert.Null(DiscordPresenceFormatter.PickArtworkUrl(noImdb, "http://192.168.1.50:8096"));
+    }
+
+    [Fact]
+    public void BuildActivity_FormatsMovieWithTimestampsAndAssets()
+    {
+        var pb = new PlaybackSnapshot
+        {
+            IsActive = true,
+            Kind = MediaKind.Movie,
+            Title = "Interstellar",
+            Year = 2014,
+            ClientName = "Jellyfin Origin",
+            PositionMs = 600_000,
+            DurationMs = 10_000_000,
+        };
+        var cfg = new UserDiscordConfig { ShowClientName = true, ShowProgressBar = true, ShowArtwork = true };
+        const long nowMs = 1_798_000_000_000;
+
+        var act = DiscordPresenceFormatter.BuildActivity(
+            pb, cfg, null, "Jellyfin", nowMs, "mp:external/poster", "mp:external/logo");
+
+        Assert.NotNull(act);
+        Assert.Equal("Jellyfin", act!["name"]!.GetValue<string>());
+        Assert.Equal(3, act["type"]!.GetValue<int>());
+        Assert.Equal(PluginConfiguration.BuiltInApplicationId, act["application_id"]!.GetValue<string>());
+        Assert.Null(act["status_display_type"]);
+        Assert.Equal("Interstellar (2014)", act["details"]!.GetValue<string>());
+        Assert.Equal("Watching on Jellyfin Origin", act["state"]!.GetValue<string>());
+        Assert.Equal(nowMs - 600_000, act["timestamps"]!["start"]!.GetValue<long>());
+        Assert.Equal(nowMs - 600_000 + 10_000_000, act["timestamps"]!["end"]!.GetValue<long>());
+        Assert.Equal("mp:external/poster", act["assets"]!["large_image"]!.GetValue<string>());
+        Assert.Equal("mp:external/logo", act["assets"]!["small_image"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void BuildActivity_FormatsPausedEpisodeAndStatusDisplayTitle()
+    {
+        var pb = new PlaybackSnapshot
+        {
+            IsActive = true,
+            Kind = MediaKind.Episode,
+            IsPaused = true,
+            SeriesName = "Breaking Bad",
+            EpisodeTitle = "Pilot",
+            SeasonNumber = 1,
+            EpisodeNumber = 1,
+            PositionMs = 120_000,
+            DurationMs = 3_480_000,
+        };
+        var cfg = new UserDiscordConfig
+        {
+            ShowWhenPaused = true,
+            ShowProgressBar = true,
+            ShowArtwork = true,
+            StatusDisplayMode = "title",
+        };
+
+        var act = DiscordPresenceFormatter.BuildActivity(pb, cfg, null, "Jellyfin", 1_798_000_000_000, null, "mp:external/logo");
+        Assert.NotNull(act);
+        Assert.Equal(2, act!["status_display_type"]!.GetValue<int>());
+        Assert.Equal("Breaking Bad", act["details"]!.GetValue<string>());
+        Assert.Equal("Paused · S01E01 · Pilot", act["state"]!.GetValue<string>());
+        Assert.Null(act["timestamps"]);
+        Assert.Equal("mp:external/logo", act["assets"]!["large_image"]!.GetValue<string>());
+        Assert.Null(act["assets"]!["small_image"]);
+
+        cfg.ShowWhenPaused = false;
+        Assert.Null(DiscordPresenceFormatter.BuildActivity(pb, cfg, null, "Jellyfin", 1_798_000_000_000, null, null));
+    }
+
+    [Fact]
+    public void BuildActivity_FormatsAudioAndLiveTv()
+    {
+        var audio = new PlaybackSnapshot
+        {
+            IsActive = true,
+            Kind = MediaKind.Audio,
+            Title = "Time",
+            Artist = "Hans Zimmer",
+            Album = "Inception",
+            PositionMs = 30_000,
+            DurationMs = 275_000,
+        };
+        var cfg = new UserDiscordConfig();
+        var act = DiscordPresenceFormatter.BuildActivity(audio, cfg, null, "Jellyfin", 1_000_000, null, null);
+        Assert.NotNull(act);
+        Assert.Equal(2, act!["type"]!.GetValue<int>());
+        Assert.Equal("Time", act["details"]!.GetValue<string>());
+        Assert.Equal("Hans Zimmer · Inception", act["state"]!.GetValue<string>());
+
+        var live = new PlaybackSnapshot
+        {
+            IsActive = true,
+            Kind = MediaKind.LiveTv,
+            IsLive = true,
+            Title = "News HD",
+            ClientName = "Web",
+        };
+        var liveAct = DiscordPresenceFormatter.BuildActivity(live, cfg, null, "Jellyfin", 1_000_000, null, null);
+        Assert.NotNull(liveAct);
+        Assert.Equal(3, liveAct!["type"]!.GetValue<int>());
+        Assert.Equal("Live TV on Web", liveAct["state"]!.GetValue<string>());
+        Assert.Null(liveAct["timestamps"]);
+    }
+}

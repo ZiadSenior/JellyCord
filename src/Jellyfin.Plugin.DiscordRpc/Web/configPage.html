@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Discord RPC</title>
+</head>
+<body>
+    <div id="DiscordRpcConfigPage" data-role="page" class="page type-interior pluginConfigurationPage"
+         data-require="emby-input,emby-button,emby-select,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <h2 class="sectionTitle">Discord Rich Presence</h2>
+                <div class="fieldDescription" style="margin-bottom: 1.25em; padding: 0.9em 1em; border-radius: 6px; background: rgba(255,255,255,0.06); border-left: 3px solid #5865F2;">
+                    Uses Discord's Gateway directly with a user token (<strong>unofficial</strong>). Tokens are stored only on your Jellyfin server and are never returned to browsers in plain text.
+                    Connections are opened lazily only while a user is actively playing media.
+                </div>
+
+                <form id="DiscordRpcGlobalForm" style="margin-bottom: 2.5em;">
+                    <h3 class="sectionTitle">Global Settings</h3>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="drpcDefaultAppId">Default Discord Application ID</label>
+                        <input id="drpcDefaultAppId" type="text" is="emby-input" placeholder="1585723720087896188" />
+                        <div class="fieldDescription">Used for all users unless they set a custom Application ID.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="drpcDefaultAppName">App Display Name</label>
+                        <input id="drpcDefaultAppName" type="text" is="emby-input" placeholder="Jellyfin" />
+                        <div class="fieldDescription">Shown as "Watching &lt;name&gt;" on Discord.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="drpcPublicUrl">Public Server URL (optional)</label>
+                        <input id="drpcPublicUrl" type="url" is="emby-input" placeholder="https://jellyfin.example.com" />
+                        <div class="fieldDescription">Used for poster artwork if publicly reachable by Discord. Private/LAN/Tailscale URLs are skipped automatically and fall back to IMDb posters.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="drpcFallbackLogo">Fallback Logo URL</label>
+                        <input id="drpcFallbackLogo" type="url" is="emby-input" />
+                        <div class="fieldDescription">Public HTTPS image shown as the small icon (or main image when no poster is available).</div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="drpcEnablePluginPages" type="checkbox" is="emby-checkbox" />
+                            <span>Enable Plugin Pages self-service menu</span>
+                        </label>
+                        <div id="drpcPluginPagesStatus" class="fieldDescription checkboxFieldDescription">Checking Plugin Pages status…</div>
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span>Save Global Settings</span>
+                        </button>
+                    </div>
+                </form>
+
+                <hr style="border: 0; border-top: 1px solid rgba(255,255,255,0.12); margin: 2em 0;" />
+
+                <form id="DiscordRpcUserForm">
+                    <h3 class="sectionTitle">User Configuration</h3>
+
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="drpcUserSelect">Jellyfin User</label>
+                        <select id="drpcUserSelect" is="emby-select"></select>
+                    </div>
+
+                    <div id="drpcUserStatus" style="margin: 0.5em 0 1.25em; padding: 0.7em 1em; border-radius: 6px; background: rgba(255,255,255,0.05);">
+                        Status: —
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="drpcToken">Discord User Token</label>
+                        <input id="drpcToken" type="password" is="emby-input" autocomplete="off" placeholder="Paste Discord user token" />
+                        <div id="drpcTokenHint" class="fieldDescription">Validated against Discord before saving. Leave blank to keep existing token.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="drpcCustomAppId">Custom Application ID (optional)</label>
+                        <input id="drpcCustomAppId" type="text" is="emby-input" placeholder="Leave blank to use server default" />
+                    </div>
+
+                    <div class="checkboxContainer">
+                        <label class="emby-checkbox-label">
+                            <input id="drpcEnabled" type="checkbox" is="emby-checkbox" />
+                            <span>Enable Discord RPC for this user</span>
+                        </label>
+                    </div>
+
+                    <div class="checkboxContainer">
+                        <label class="emby-checkbox-label">
+                            <input id="drpcShowPaused" type="checkbox" is="emby-checkbox" />
+                            <span>Show presence when paused</span>
+                        </label>
+                    </div>
+
+                    <div class="checkboxContainer">
+                        <label class="emby-checkbox-label">
+                            <input id="drpcShowProgress" type="checkbox" is="emby-checkbox" />
+                            <span>Show progress bar (timestamps)</span>
+                        </label>
+                    </div>
+
+                    <div class="checkboxContainer">
+                        <label class="emby-checkbox-label">
+                            <input id="drpcShowArtwork" type="checkbox" is="emby-checkbox" />
+                            <span>Show poster &amp; logo artwork</span>
+                        </label>
+                    </div>
+
+                    <div class="checkboxContainer">
+                        <label class="emby-checkbox-label">
+                            <input id="drpcShowClient" type="checkbox" is="emby-checkbox" />
+                            <span>Show client name (e.g. "Watching on Jellyfin Origin")</span>
+                        </label>
+                    </div>
+
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="drpcDisplayMode">Member List Status Text</label>
+                        <select id="drpcDisplayMode" is="emby-select">
+                            <option value="app">App name (e.g. Watching Jellyfin)</option>
+                            <option value="title">Media title (e.g. Watching Interstellar)</option>
+                        </select>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="drpcIgnoredClients">Ignored Clients (comma-separated)</label>
+                        <input id="drpcIgnoredClients" type="text" is="emby-input" placeholder="e.g. AFinity, Jellyfin Origin" />
+                        <div class="fieldDescription">Useful if a client already sends its own Discord Rich Presence to avoid duplicates.</div>
+                    </div>
+
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.75em; margin-top: 1.25em;">
+                        <button is="emby-button" type="submit" class="raised button-submit emby-button">
+                            <span>Save User Settings</span>
+                        </button>
+                        <button id="drpcTestBtn" is="emby-button" type="button" class="raised emby-button">
+                            <span>Send Test Presence (30s)</span>
+                        </button>
+                        <button id="drpcDisconnectBtn" is="emby-button" type="button" class="raised button-delete emby-button">
+                            <span>Disconnect Discord</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script type="text/javascript">
+            (function () {
+                const page = document.querySelector('#DiscordRpcConfigPage');
+                let usersCache = [];
+
+                function apiRequest(method, path, body) {
+                    const opts = {
+                        type: method,
+                        url: ApiClient.getUrl(path),
+                        dataType: 'json'
+                    };
+                    if (body !== undefined) {
+                        opts.data = JSON.stringify(body);
+                        opts.contentType = 'application/json';
+                    }
+                    return ApiClient.ajax(opts);
+                }
+
+                function toast(msg) {
+                    if (window.Dashboard && Dashboard.alert) {
+                        Dashboard.alert(msg);
+                    }
+                }
+
+                function renderUser(u) {
+                    if (!u) return;
+                    const who = u.HasToken ? (u.DiscordUsername || 'Linked') : 'Not linked';
+                    page.querySelector('#drpcUserStatus').textContent = `Status: ${who} · ${u.ConnectionStatus}`;
+                    const tokenInput = page.querySelector('#drpcToken');
+                    tokenInput.value = '';
+                    tokenInput.placeholder = u.HasToken
+                        ? 'Token saved (paste a new token to replace)'
+                        : 'Paste Discord user token';
+                    page.querySelector('#drpcCustomAppId').value = u.CustomApplicationId || '';
+                    page.querySelector('#drpcEnabled').checked = !!u.Enabled;
+                    page.querySelector('#drpcShowPaused').checked = !!u.ShowWhenPaused;
+                    page.querySelector('#drpcShowProgress').checked = !!u.ShowProgressBar;
+                    page.querySelector('#drpcShowArtwork').checked = !!u.ShowArtwork;
+                    page.querySelector('#drpcShowClient').checked = !!u.ShowClientName;
+                    page.querySelector('#drpcDisplayMode').value = u.StatusDisplayMode === 'title' ? 'title' : 'app';
+                    page.querySelector('#drpcIgnoredClients').value = u.IgnoredClients || '';
+                }
+
+                function loadGlobal() {
+                    return apiRequest('GET', 'DiscordRpc/Admin/Settings').then(function (cfg) {
+                        page.querySelector('#drpcDefaultAppId').value = cfg.DefaultApplicationId || '';
+                        page.querySelector('#drpcDefaultAppName').value = cfg.DefaultAppName || 'Jellyfin';
+                        page.querySelector('#drpcPublicUrl').value = cfg.PublicServerUrl || '';
+                        page.querySelector('#drpcFallbackLogo').value = cfg.FallbackLogoUrl || '';
+                        page.querySelector('#drpcEnablePluginPages').checked = !!cfg.EnablePluginPages;
+                        page.querySelector('#drpcPluginPagesStatus').textContent = cfg.PluginPagesInstalled
+                            ? 'Plugin Pages detected — users can link Discord from their own sidebar menu.'
+                            : 'Plugin Pages is not installed. Non-admin users can still be configured from this page.';
+                    });
+                }
+
+                function loadUsers(selectUserId) {
+                    return apiRequest('GET', 'DiscordRpc/Admin/Users').then(function (users) {
+                        usersCache = users || [];
+                        const sel = page.querySelector('#drpcUserSelect');
+                        sel.innerHTML = '';
+                        usersCache.forEach(function (u) {
+                            const opt = document.createElement('option');
+                            opt.value = u.UserId;
+                            opt.textContent = u.HasToken
+                                ? `${u.JellyfinUsername} (${u.DiscordUsername || 'Linked'} · ${u.ConnectionStatus})`
+                                : `${u.JellyfinUsername} (Not linked)`;
+                            sel.appendChild(opt);
+                        });
+                        const currentId = selectUserId || ApiClient.getCurrentUserId();
+                        const match = usersCache.find(u => u.UserId === currentId) || usersCache[0];
+                        if (match) {
+                            sel.value = match.UserId;
+                            renderUser(match);
+                        }
+                    });
+                }
+
+                page.addEventListener('pageshow', function () {
+                    Dashboard.showLoadingMsg();
+                    Promise.all([loadGlobal(), loadUsers()]).finally(function () {
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+
+                page.querySelector('#drpcUserSelect').addEventListener('change', function (e) {
+                    const u = usersCache.find(x => x.UserId === e.target.value);
+                    renderUser(u);
+                });
+
+                page.querySelector('#DiscordRpcGlobalForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    apiRequest('POST', 'DiscordRpc/Admin/Settings', {
+                        DefaultApplicationId: page.querySelector('#drpcDefaultAppId').value.trim(),
+                        DefaultAppName: page.querySelector('#drpcDefaultAppName').value.trim(),
+                        PublicServerUrl: page.querySelector('#drpcPublicUrl').value.trim(),
+                        FallbackLogoUrl: page.querySelector('#drpcFallbackLogo').value.trim(),
+                        EnablePluginPages: page.querySelector('#drpcEnablePluginPages').checked
+                    }).then(function () {
+                        return loadGlobal();
+                    }).then(function () {
+                        toast('Global Discord RPC settings saved.');
+                    }).catch(function () {
+                        toast('Failed to save global settings. Check Application ID and URLs.');
+                    }).finally(function () {
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+
+                page.querySelector('#DiscordRpcUserForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    const userId = page.querySelector('#drpcUserSelect').value;
+                    if (!userId) return;
+                    Dashboard.showLoadingMsg();
+                    apiRequest('POST', `DiscordRpc/Admin/Users/${userId}`, {
+                        DiscordToken: page.querySelector('#drpcToken').value.trim(),
+                        CustomApplicationId: page.querySelector('#drpcCustomAppId').value.trim(),
+                        Enabled: page.querySelector('#drpcEnabled').checked,
+                        ShowWhenPaused: page.querySelector('#drpcShowPaused').checked,
+                        ShowProgressBar: page.querySelector('#drpcShowProgress').checked,
+                        ShowArtwork: page.querySelector('#drpcShowArtwork').checked,
+                        ShowClientName: page.querySelector('#drpcShowClient').checked,
+                        StatusDisplayMode: page.querySelector('#drpcDisplayMode').value,
+                        IgnoredClients: page.querySelector('#drpcIgnoredClients').value.trim()
+                    }).then(function () {
+                        return loadUsers(userId);
+                    }).then(function () {
+                        toast('User Discord RPC settings saved.');
+                    }).catch(function (err) {
+                        toast((err && err.Message) || 'Failed to save user settings. Verify token and Application ID.');
+                    }).finally(function () {
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+
+                page.querySelector('#drpcTestBtn').addEventListener('click', function () {
+                    const userId = page.querySelector('#drpcUserSelect').value;
+                    if (!userId) return;
+                    apiRequest('POST', `DiscordRpc/Admin/Users/${userId}/Test`).then(function () {
+                        toast('Sending test presence to Discord for 30 seconds.');
+                        setTimeout(function () { loadUsers(userId); }, 2000);
+                    }).catch(function () {
+                        toast('Link a valid Discord token for this user first.');
+                    });
+                });
+
+                page.querySelector('#drpcDisconnectBtn').addEventListener('click', function () {
+                    const userId = page.querySelector('#drpcUserSelect').value;
+                    if (!userId) return;
+                    Dashboard.showLoadingMsg();
+                    apiRequest('POST', `DiscordRpc/Admin/Users/${userId}/Disconnect`).then(function () {
+                        return loadUsers(userId);
+                    }).then(function () {
+                        toast('Discord disconnected for this user.');
+                    }).finally(function () {
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>
