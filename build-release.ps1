@@ -47,8 +47,8 @@ $manifest = @(
     }
 )
 
-$manifestJson = $manifest | ConvertTo-Json -Depth 6
-Set-Content -Path (Join-Path $root "manifest.json") -Value $manifestJson -Encoding UTF8
+$manifestJson = ConvertTo-Json -InputObject @($manifest) -Depth 6
+[System.IO.File]::WriteAllText((Join-Path $root "manifest.json"), $manifestJson + "`n", [System.Text.UTF8Encoding]::new($false))
 
 Write-Host "Packaged: $zipPath"
 Write-Host "MD5: $md5"
