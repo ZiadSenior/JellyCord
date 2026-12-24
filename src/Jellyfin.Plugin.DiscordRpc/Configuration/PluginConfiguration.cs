@@ -7,7 +7,7 @@ namespace Jellyfin.Plugin.DiscordRpc.Configuration;
 /// </summary>
 public class PluginConfiguration : BasePluginConfiguration
 {
-    public const string BuiltInApplicationId = "1585723720087896188";
+    public const string BuiltInApplicationId = "1213221150495342674";
     public const string BuiltInFallbackLogoUrl =
         "https://raw.githubusercontent.com/jellyfin/jellyfin-ux/master/branding/Android/mipmap-xxxhdpi/ic_launcher.png";
 

@@ -20,7 +20,7 @@ public class DiscordPresenceFormatterTests
     }
 
     [Theory]
-    [InlineData("1585723720087896188", true)]
+    [InlineData("1213221150495342674", true)]
     [InlineData("12345", false)]
     [InlineData("158572372008789618a", false)]
     [InlineData("", false)]

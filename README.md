@@ -43,7 +43,7 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 ### Method 1 — Admin Dashboard (works out of the box)
 1. Open **Dashboard → Plugins → Discord RPC**.
 2. Under **Global Settings**, optionally set:
-   - **Default Discord Application ID** (defaults to `1585723720087896188`)
+   - **Default Discord Application ID** (defaults to `1213221150495342674`)
    - **App Display Name** (shown as *Watching `<name>`* on Discord, defaults to `Jellyfin`)
    - **Public Server URL** (optional — only needed if your server has a public HTTPS URL so Discord can fetch library posters directly)
    - **Fallback Logo URL** (public HTTPS icon used when no poster is available)
