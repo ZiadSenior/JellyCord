@@ -15,7 +15,7 @@ namespace Jellyfin.Plugin.DiscordRpc.Services;
 public sealed class DiscordGatewaySession : IAsyncDisposable
 {
     private const string DefaultGatewayUrl = "wss://gateway.discord.gg/?v=10&encoding=json";
-    private const int MaxMessageBytes = 8 * 1024 * 1024;
+    private const int MaxMessageBytes = 16 * 1024 * 1024;
     private static readonly TimeSpan MinUpdateInterval = TimeSpan.FromSeconds(4);
     private static readonly TimeSpan MinClearInterval = TimeSpan.FromMilliseconds(800);
     private static readonly TimeSpan IdleDisconnectAfter = TimeSpan.FromSeconds(15);
@@ -193,11 +193,12 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
             {
                 using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
                 connectCts.CancelAfter(TimeSpan.FromSeconds(10));
+                _logger.LogInformation("Discord Gateway connecting for user {UserId} (resume={CanResume})", _userId, canResume);
                 await ws.ConnectAsync(new Uri(targetUrl), connectCts.Token).ConfigureAwait(false);
             }
             catch (Exception ex) when (!_cts.IsCancellationRequested)
             {
-                _logger.LogDebug(ex, "Discord Gateway connect failed for user {UserId}", _userId);
+                _logger.LogWarning(ex, "Discord Gateway connect failed for user {UserId}", _userId);
                 _status = "Reconnecting";
                 await DelayBackoffAsync(backoffSec, gen).ConfigureAwait(false);
                 backoffSec = Math.Min(backoffSec * 2, 30);
@@ -250,6 +251,10 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
                         if (now - lastPresenceSendAt >= minWait)
                         {
                             await SendPresenceAsync(ws, curActivity, connCts.Token).ConfigureAwait(false);
+                            _logger.LogInformation(
+                                "Discord OP 3 presence sent for user {UserId} (active={Active})",
+                                _userId,
+                                curActivity is not null);
                             lastPresenceSendAt = now;
                             lastSentVersion = curVer;
                             idleSince = curActivity is null ? now : null;
@@ -258,7 +263,7 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
 
                     if (ready && curActivity is null && idleSince.HasValue && now - idleSince.Value >= IdleDisconnectAfter)
                     {
-                        _logger.LogDebug("Discord Gateway idle disconnect for user {UserId}", _userId);
+                        _logger.LogInformation("Discord Gateway idle disconnect for user {UserId}", _userId);
                         sessionId = null;
                         resumeUrl = null;
                         lastSeq = null;
@@ -270,7 +275,7 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
                     {
                         if (!hbAcked)
                         {
-                            _logger.LogDebug("Discord heartbeat ACK missed for user {UserId}", _userId);
+                            _logger.LogWarning("Discord heartbeat ACK missed for user {UserId}", _userId);
                             shouldReconnect = true;
                             break;
                         }
@@ -297,6 +302,11 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
                     if (text is null)
                     {
                         var closeCode = (int?)ws.CloseStatus;
+                        _logger.LogWarning(
+                            "Discord Gateway closed for user {UserId}: code={Code} reason={Reason}",
+                            _userId,
+                            closeCode,
+                            ws.CloseStatusDescription);
                         if (closeCode == 4004)
                         {
                             lock (_stateLock)
@@ -350,6 +360,7 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
                             nextHbAt = DateTimeOffset.UtcNow + TimeSpan.FromMilliseconds(hbInterval.TotalMilliseconds * 0.3);
                             hbAcked = true;
                             gotHello = true;
+                            _logger.LogInformation("Discord Gateway HELLO received for user {UserId} (intervalMs={Ms})", _userId, ms);
 
                             if (canResume)
                             {
@@ -411,6 +422,7 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
                             lastSentVersion = 0;
                             lastPresenceSendAt = DateTimeOffset.MinValue;
                             _status = "Connected";
+                            _logger.LogInformation("Discord Gateway READY for user {UserId}", _userId);
                             break;
 
                         case 0 when string.Equals(eventType, "RESUMED", StringComparison.Ordinal):
@@ -419,6 +431,7 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
                             lastSentVersion = 0;
                             lastPresenceSendAt = DateTimeOffset.MinValue;
                             _status = "Connected";
+                            _logger.LogInformation("Discord Gateway RESUMED for user {UserId}", _userId);
                             break;
                     }
                 }
@@ -429,7 +442,7 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
             }
             catch (Exception ex) when (!_cts.IsCancellationRequested)
             {
-                _logger.LogDebug(ex, "Discord Gateway error for user {UserId}", _userId);
+                _logger.LogWarning(ex, "Discord Gateway error for user {UserId}", _userId);
                 shouldReconnect = true;
             }
             finally
@@ -586,18 +599,14 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
             ["d"] = new JsonObject
             {
                 ["token"] = token,
+                ["compress"] = false,
+                ["capabilities"] = 65,
+                ["large_threshold"] = 100,
                 ["properties"] = new JsonObject
                 {
-                    ["os"] = "Linux",
-                    ["browser"] = "Chrome",
-                    ["device"] = "Jellyfin Server",
-                },
-                ["presence"] = new JsonObject
-                {
-                    ["status"] = "online",
-                    ["since"] = 0,
-                    ["activities"] = new JsonArray(),
-                    ["afk"] = false,
+                    ["os"] = "Windows",
+                    ["browser"] = "Discord Client",
+                    ["device"] = "JellyCord",
                 },
             },
         };
@@ -622,7 +631,7 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
     private static Task SendPresenceAsync(ClientWebSocket ws, string? activityJson, CancellationToken ct)
     {
         var activities = string.IsNullOrEmpty(activityJson) ? "[]" : $"[{activityJson}]";
-        var json = $"{{\"op\":3,\"d\":{{\"since\":0,\"activities\":{activities},\"status\":\"online\",\"afk\":false}}}}";
+        var json = $"{{\"op\":3,\"d\":{{\"since\":0,\"activities\":{activities},\"status\":\"online\",\"afk\":true}}}}";
         return SendJsonAsync(ws, json, ct);
     }
 }

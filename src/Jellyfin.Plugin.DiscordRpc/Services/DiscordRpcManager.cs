@@ -124,6 +124,7 @@ public sealed class DiscordRpcManager
             UpdatedAtUtc = DateTimeOffset.UtcNow,
         };
 
+        _logger.LogInformation("Starting 30s Discord RPC test presence for user {UserId}", userId);
         UpdateSession(userId, testSnap);
 
         CancelTestTimer(userId);
@@ -260,16 +261,17 @@ public sealed class DiscordRpcManager
                         ? global.DefaultApplicationId.Trim()
                         : PluginConfiguration.BuiltInApplicationId;
 
+                using var artCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 var posterUrl = DiscordPresenceFormatter.PickArtworkUrl(active, global.PublicServerUrl);
                 if (!string.IsNullOrWhiteSpace(posterUrl))
                 {
-                    largeAsset = await _artworkResolver.ResolveAsync(appId, userCfg.DiscordToken, posterUrl, CancellationToken.None)
+                    largeAsset = await _artworkResolver.ResolveAsync(appId, userCfg.DiscordToken, posterUrl, artCts.Token)
                         .ConfigureAwait(false);
                 }
 
                 if (!string.IsNullOrWhiteSpace(global.FallbackLogoUrl))
                 {
-                    smallAsset = await _artworkResolver.ResolveAsync(appId, userCfg.DiscordToken, global.FallbackLogoUrl, CancellationToken.None)
+                    smallAsset = await _artworkResolver.ResolveAsync(appId, userCfg.DiscordToken, global.FallbackLogoUrl, artCts.Token)
                         .ConfigureAwait(false);
                 }
             }
@@ -292,7 +294,7 @@ public sealed class DiscordRpcManager
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Error refreshing Discord presence for user {UserId}", userId);
+            _logger.LogWarning(ex, "Error refreshing Discord presence for user {UserId}", userId);
         }
     }
 
@@ -307,7 +309,8 @@ public sealed class DiscordRpcManager
         lock (userLock)
         {
             return dict.Values
-                .Where(s => s.IsActive && !DiscordPresenceFormatter.IsClientIgnored(s.ClientName, userCfg.IgnoredClients))
+                .Where(s => s.IsActive &&
+                            (s.SessionId == TestSessionId || !DiscordPresenceFormatter.IsClientIgnored(s.ClientName, userCfg.IgnoredClients)))
                 .OrderByDescending(s => !s.IsPaused)
                 .ThenByDescending(s => s.UpdatedAtUtc)
                 .FirstOrDefault();

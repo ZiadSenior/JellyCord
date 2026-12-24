@@ -94,7 +94,7 @@ public sealed class DiscordApiClient
             using var resp = await client.SendAsync(req, cancellationToken).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
             {
-                _logger.LogDebug("Discord external-assets returned HTTP {StatusCode} for {Url}", (int)resp.StatusCode, imageUrl);
+                _logger.LogWarning("Discord external-assets returned HTTP {StatusCode} for {Url}", (int)resp.StatusCode, imageUrl);
                 return null;
             }
 
