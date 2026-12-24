@@ -317,6 +317,16 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
                             _status = "Invalid token";
                             fatalAuth = true;
                         }
+                        else if (closeCode is 4001 or 4002 or 4010 or 4011 or 4012 or 4013 or 4014)
+                        {
+                            lock (_stateLock)
+                            {
+                                _authError = true;
+                            }
+
+                            _status = $"Error ({closeCode})";
+                            fatalAuth = true;
+                        }
                         else
                         {
                             if (closeCode is 4007 or 4009)

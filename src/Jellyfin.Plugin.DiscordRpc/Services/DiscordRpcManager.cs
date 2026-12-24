@@ -16,6 +16,7 @@ public sealed class DiscordRpcManager
     private readonly ConcurrentDictionary<Guid, object> _userLocks = new();
     private readonly ConcurrentDictionary<Guid, Dictionary<string, PlaybackSnapshot>> _sessions = new();
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _testTimers = new();
+    private readonly ConcurrentDictionary<Guid, System.Text.Json.Nodes.JsonObject?> _lastSentActivities = new();
 
     public DiscordRpcManager(DiscordArtworkResolver artworkResolver, ILogger<DiscordRpcManager> logger)
     {
@@ -125,6 +126,7 @@ public sealed class DiscordRpcManager
         };
 
         _logger.LogInformation("Starting 30s Discord RPC test presence for user {UserId}", userId);
+        _lastSentActivities.TryRemove(userId, out _);
         UpdateSession(userId, testSnap);
 
         CancelTestTimer(userId);
@@ -156,6 +158,7 @@ public sealed class DiscordRpcManager
 
         var gw = _gateways.GetOrAdd(userId, id => new DiscordGatewaySession(id, cfg.DiscordToken, cfg.Enabled, _logger));
         gw.UpdateConfig(cfg.DiscordToken, cfg.Enabled);
+        _lastSentActivities.TryRemove(userId, out _);
         await RefreshUserPresenceAsync(userId).ConfigureAwait(false);
     }
 
@@ -177,6 +180,7 @@ public sealed class DiscordRpcManager
     {
         CancelTestTimer(userId);
         _sessions.TryRemove(userId, out _);
+        _lastSentActivities.TryRemove(userId, out _);
         if (_gateways.TryRemove(userId, out var gw))
         {
             await gw.DisposeAsync().ConfigureAwait(false);
@@ -195,6 +199,7 @@ public sealed class DiscordRpcManager
         var all = _gateways.Values.ToList();
         _gateways.Clear();
         _sessions.Clear();
+        _lastSentActivities.Clear();
         foreach (var gw in all)
         {
             await gw.DisposeAsync().ConfigureAwait(false);
@@ -232,6 +237,7 @@ public sealed class DiscordRpcManager
             var userCfg = global?.Users.FirstOrDefault(u => u.UserId == userId);
             if (global is null || userCfg is null || string.IsNullOrEmpty(userCfg.DiscordToken) || !userCfg.Enabled)
             {
+                _lastSentActivities.TryRemove(userId, out _);
                 if (_gateways.TryGetValue(userId, out var existing))
                 {
                     existing.UpdateConfig(userCfg?.DiscordToken ?? string.Empty, userCfg?.Enabled ?? false);
@@ -247,6 +253,7 @@ public sealed class DiscordRpcManager
             PlaybackSnapshot? active = PickBestSession(userId, userCfg);
             if (active is null)
             {
+                _lastSentActivities.TryRemove(userId, out _);
                 gw.SetActivity(null);
                 return;
             }
@@ -289,6 +296,21 @@ public sealed class DiscordRpcManager
                     nowMs,
                     largeAsset,
                     smallAsset);
+
+            if (_lastSentActivities.TryGetValue(userId, out var prev) &&
+                DiscordPresenceFormatter.IsEffectivelySameActivity(prev, activity))
+            {
+                return;
+            }
+
+            if (activity is null)
+            {
+                _lastSentActivities.TryRemove(userId, out _);
+            }
+            else
+            {
+                _lastSentActivities[userId] = activity;
+            }
 
             gw.SetActivity(activity);
         }

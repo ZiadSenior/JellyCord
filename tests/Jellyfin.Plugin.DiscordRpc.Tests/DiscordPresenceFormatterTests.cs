@@ -187,4 +187,45 @@ public class DiscordPresenceFormatterTests
         Assert.Equal("Live TV on Web", liveAct["state"]!.GetValue<string>());
         Assert.Null(liveAct["timestamps"]);
     }
+
+    [Fact]
+    public void IsEffectivelySameActivity_SuppressesJitterButDetectsRealChanges()
+    {
+        var pb = new PlaybackSnapshot
+        {
+            IsActive = true,
+            Kind = MediaKind.Movie,
+            Title = "Interstellar",
+            Year = 2014,
+            ClientName = "Jellyfin Web",
+            PositionMs = 600_000,
+            DurationMs = 10_000_000,
+        };
+        var cfg = new UserDiscordConfig { ShowClientName = true, ShowProgressBar = true, ShowArtwork = true };
+        const long nowMs = 1_798_000_000_000;
+
+        var a = DiscordPresenceFormatter.BuildActivity(pb, cfg, null, "Jellyfin", nowMs, "mp:ext/p", "mp:ext/l");
+        // Small 400 ms progress jitter -> suppressed
+        var jitter = DiscordPresenceFormatter.BuildActivity(
+            pb with { PositionMs = 600_400 }, cfg, null, "Jellyfin", nowMs, "mp:ext/p", "mp:ext/l");
+        Assert.True(DiscordPresenceFormatter.IsEffectivelySameActivity(a, jitter));
+
+        // 10 s seek -> sent
+        var seeked = DiscordPresenceFormatter.BuildActivity(
+            pb with { PositionMs = 610_000 }, cfg, null, "Jellyfin", nowMs, "mp:ext/p", "mp:ext/l");
+        Assert.False(DiscordPresenceFormatter.IsEffectivelySameActivity(a, seeked));
+
+        // Pause -> sent
+        var paused = DiscordPresenceFormatter.BuildActivity(
+            pb with { IsPaused = true }, cfg, null, "Jellyfin", nowMs, "mp:ext/p", "mp:ext/l");
+        Assert.False(DiscordPresenceFormatter.IsEffectivelySameActivity(a, paused));
+
+        // Artwork newly resolved -> sent
+        var noArt = DiscordPresenceFormatter.BuildActivity(pb, cfg, null, "Jellyfin", nowMs, null, null);
+        Assert.False(DiscordPresenceFormatter.IsEffectivelySameActivity(noArt, a));
+
+        // Null checks
+        Assert.True(DiscordPresenceFormatter.IsEffectivelySameActivity(null, null));
+        Assert.False(DiscordPresenceFormatter.IsEffectivelySameActivity(a, null));
+    }
 }

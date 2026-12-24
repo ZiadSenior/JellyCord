@@ -348,6 +348,88 @@ public static class DiscordPresenceFormatter
         }
     }
 
+    public static bool IsEffectivelySameActivity(JsonObject? a, JsonObject? b, long timestampToleranceMs = 5_000)
+    {
+        if (a is null && b is null)
+        {
+            return true;
+        }
+
+        if (a is null || b is null)
+        {
+            return false;
+        }
+
+        if (!string.Equals(GetStr(a, "name"), GetStr(b, "name"), StringComparison.Ordinal) ||
+            GetLong(a, "type") != GetLong(b, "type") ||
+            !string.Equals(GetStr(a, "application_id"), GetStr(b, "application_id"), StringComparison.Ordinal) ||
+            GetLong(a, "status_display_type") != GetLong(b, "status_display_type") ||
+            !string.Equals(GetStr(a, "details"), GetStr(b, "details"), StringComparison.Ordinal) ||
+            !string.Equals(GetStr(a, "state"), GetStr(b, "state"), StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var assetsA = a["assets"] as JsonObject;
+        var assetsB = b["assets"] as JsonObject;
+        if ((assetsA is null) != (assetsB is null))
+        {
+            return false;
+        }
+
+        if (assetsA is not null && assetsB is not null)
+        {
+            if (!string.Equals(GetStr(assetsA, "large_image"), GetStr(assetsB, "large_image"), StringComparison.Ordinal) ||
+                !string.Equals(GetStr(assetsA, "large_text"), GetStr(assetsB, "large_text"), StringComparison.Ordinal) ||
+                !string.Equals(GetStr(assetsA, "small_image"), GetStr(assetsB, "small_image"), StringComparison.Ordinal) ||
+                !string.Equals(GetStr(assetsA, "small_text"), GetStr(assetsB, "small_text"), StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        var tsA = a["timestamps"] as JsonObject;
+        var tsB = b["timestamps"] as JsonObject;
+        if ((tsA is null) != (tsB is null))
+        {
+            return false;
+        }
+
+        if (tsA is not null && tsB is not null)
+        {
+            var startA = GetLong(tsA, "start");
+            var startB = GetLong(tsB, "start");
+            var endA = GetLong(tsA, "end");
+            var endB = GetLong(tsB, "end");
+            if (startA.HasValue != startB.HasValue || endA.HasValue != endB.HasValue)
+            {
+                return false;
+            }
+
+            if (startA.HasValue && Math.Abs(startA.Value - startB!.Value) > timestampToleranceMs)
+            {
+                return false;
+            }
+
+            if (endA.HasValue && Math.Abs(endA.Value - endB!.Value) > timestampToleranceMs)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static string? GetStr(JsonObject obj, string key) =>
+        obj.TryGetPropertyValue(key, out var node) && node is JsonValue v && v.TryGetValue<string>(out var s)
+            ? s
+            : null;
+
+    private static long? GetLong(JsonObject obj, string key) =>
+        obj.TryGetPropertyValue(key, out var node) && node is JsonValue v && v.TryGetValue<long>(out var n)
+            ? n
+            : null;
+
     private static bool IsUniqueLocalV6(IPAddress ip)
     {
         var b = ip.GetAddressBytes();
