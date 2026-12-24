@@ -11,7 +11,7 @@ public sealed class PluginPagesRegistrar
 {
     public const string PageId = "jellyfin_discord_rpc";
     private const string PageJson =
-        "{\"id\":\"jellyfin_discord_rpc\",\"url\":\"/DiscordRpc/UserPage\",\"displayText\":\"Discord RPC\",\"icon\":\"chat\"}";
+        "{\"Id\":\"jellyfin_discord_rpc\",\"Url\":\"/DiscordRpc/UserPage\",\"DisplayText\":\"Discord RPC\",\"Icon\":\"chat\",\"Version\":1}";
 
     private readonly ILogger<PluginPagesRegistrar> _logger;
 
@@ -71,6 +71,10 @@ public sealed class PluginPagesRegistrar
             {
                 return;
             }
+
+            // Ensure idempotent re-registration when called again after startup
+            var removeMethod = iface.GetMethod("RemovePage", BindingFlags.Public | BindingFlags.Static, [typeof(string)]);
+            removeMethod?.Invoke(null, [PageId]);
 
             registerMethod.Invoke(null, [jObject]);
             _logger.LogInformation("Registered Discord RPC user page with Plugin Pages.");

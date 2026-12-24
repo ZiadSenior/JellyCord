@@ -19,6 +19,7 @@ public sealed class PlaybackSessionMonitor : IHostedService
     private readonly PluginPagesRegistrar _pluginPages;
     private readonly ILogger<PlaybackSessionMonitor> _logger;
     private Timer? _pruneTimer;
+    private Timer? _delayedRegTimer;
 
     public PlaybackSessionMonitor(
         ISessionManager sessionManager,
@@ -41,6 +42,8 @@ public sealed class PlaybackSessionMonitor : IHostedService
         _sessionManager.PlaybackStopped += OnPlaybackStopped;
         _pruneTimer = new Timer(_ => _rpcManager.PruneStaleSessions(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
         _pluginPages.SyncRegistration();
+        // Re-sync once after startup in case Plugin Pages finished initializing later
+        _delayedRegTimer = new Timer(_ => _pluginPages.SyncRegistration(), null, TimeSpan.FromSeconds(5), Timeout.InfiniteTimeSpan);
         _logger.LogInformation("Discord RPC PlaybackSessionMonitor started.");
         return Task.CompletedTask;
     }
@@ -52,6 +55,8 @@ public sealed class PlaybackSessionMonitor : IHostedService
         _sessionManager.PlaybackStopped -= OnPlaybackStopped;
         _pruneTimer?.Dispose();
         _pruneTimer = null;
+        _delayedRegTimer?.Dispose();
+        _delayedRegTimer = null;
         _pluginPages.Unregister();
         await _rpcManager.ShutdownAllAsync().ConfigureAwait(false);
     }

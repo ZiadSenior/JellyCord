@@ -90,6 +90,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             {
                 Name = Name,
                 EmbeddedResourcePath = $"{GetType().Namespace}.Web.configPage.html",
+                EnableInMainMenu = true,
             },
         ];
     }

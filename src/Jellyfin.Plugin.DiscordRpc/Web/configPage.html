@@ -170,11 +170,22 @@
                     }
                 }
 
+                function extractErrorMessage(err, fallback) {
+                    if (err && typeof err.json === 'function') {
+                        return err.json().then(function (data) {
+                            return (data && (data.Message || data.message)) || fallback;
+                        }).catch(function () {
+                            return fallback;
+                        });
+                    }
+                    return Promise.resolve((err && (err.Message || err.message)) || fallback);
+                }
+
                 function renderUser(u) {
                     if (!u) return;
-                    const who = u.HasToken ? (u.DiscordUsername || 'Linked') : 'Not linked';
-                    page.querySelector('#drpcUserStatus').textContent = `Status: ${who} · ${u.ConnectionStatus}`;
-                    const tokenInput = page.querySelector('#drpcToken');
+                    var who = u.HasToken ? (u.DiscordUsername || 'Linked') : 'Not linked';
+                    page.querySelector('#drpcUserStatus').textContent = 'Status: ' + who + ' · ' + u.ConnectionStatus;
+                    var tokenInput = page.querySelector('#drpcToken');
                     tokenInput.value = '';
                     tokenInput.placeholder = u.HasToken
                         ? 'Token saved (paste a new token to replace)'
@@ -208,11 +219,11 @@
                         const sel = page.querySelector('#drpcUserSelect');
                         sel.innerHTML = '';
                         usersCache.forEach(function (u) {
-                            const opt = document.createElement('option');
+                            var opt = document.createElement('option');
                             opt.value = u.UserId;
                             opt.textContent = u.HasToken
-                                ? `${u.JellyfinUsername} (${u.DiscordUsername || 'Linked'} · ${u.ConnectionStatus})`
-                                : `${u.JellyfinUsername} (Not linked)`;
+                                ? u.JellyfinUsername + ' (' + (u.DiscordUsername || 'Linked') + ' · ' + u.ConnectionStatus + ')'
+                                : u.JellyfinUsername + ' (Not linked)';
                             sel.appendChild(opt);
                         });
                         const currentId = selectUserId || ApiClient.getCurrentUserId();
@@ -249,8 +260,8 @@
                         return loadGlobal();
                     }).then(function () {
                         toast('Global Discord RPC settings saved.');
-                    }).catch(function () {
-                        toast('Failed to save global settings. Check Application ID and URLs.');
+                    }).catch(function (err) {
+                        extractErrorMessage(err, 'Failed to save global settings. Check Application ID and URLs.').then(toast);
                     }).finally(function () {
                         Dashboard.hideLoadingMsg();
                     });
@@ -261,7 +272,7 @@
                     const userId = page.querySelector('#drpcUserSelect').value;
                     if (!userId) return;
                     Dashboard.showLoadingMsg();
-                    apiRequest('POST', `DiscordRpc/Admin/Users/${userId}`, {
+                    apiRequest('POST', 'DiscordRpc/Admin/Users/' + userId, {
                         DiscordToken: page.querySelector('#drpcToken').value.trim(),
                         CustomApplicationId: page.querySelector('#drpcCustomAppId').value.trim(),
                         Enabled: page.querySelector('#drpcEnabled').checked,
@@ -276,7 +287,7 @@
                     }).then(function () {
                         toast('User Discord RPC settings saved.');
                     }).catch(function (err) {
-                        toast((err && err.Message) || 'Failed to save user settings. Verify token and Application ID.');
+                        extractErrorMessage(err, 'Failed to save user settings. Verify token and Application ID.').then(toast);
                     }).finally(function () {
                         Dashboard.hideLoadingMsg();
                     });
@@ -285,11 +296,11 @@
                 page.querySelector('#drpcTestBtn').addEventListener('click', function () {
                     const userId = page.querySelector('#drpcUserSelect').value;
                     if (!userId) return;
-                    apiRequest('POST', `DiscordRpc/Admin/Users/${userId}/Test`).then(function () {
+                    apiRequest('POST', 'DiscordRpc/Admin/Users/' + userId + '/Test').then(function () {
                         toast('Sending test presence to Discord for 30 seconds.');
                         setTimeout(function () { loadUsers(userId); }, 2000);
-                    }).catch(function () {
-                        toast('Link a valid Discord token for this user first.');
+                    }).catch(function (err) {
+                        extractErrorMessage(err, 'Link a valid Discord token for this user first.').then(toast);
                     });
                 });
 
@@ -297,10 +308,12 @@
                     const userId = page.querySelector('#drpcUserSelect').value;
                     if (!userId) return;
                     Dashboard.showLoadingMsg();
-                    apiRequest('POST', `DiscordRpc/Admin/Users/${userId}/Disconnect`).then(function () {
+                    apiRequest('POST', 'DiscordRpc/Admin/Users/' + userId + '/Disconnect').then(function () {
                         return loadUsers(userId);
                     }).then(function () {
                         toast('Discord disconnected for this user.');
+                    }).catch(function (err) {
+                        extractErrorMessage(err, 'Failed to disconnect Discord.').then(toast);
                     }).finally(function () {
                         Dashboard.hideLoadingMsg();
                     });
