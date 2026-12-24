@@ -2,7 +2,7 @@
     {
         "name": "Discord RPC",
         "owner": "ZiadSenior",
-        "description": "Show what users are watching on Discord Rich Presence across all Jellyfin clients, with Admin Dashboard and Plugin Pages support.",
+        "description": "Show what users are watching on Discord Rich Presence across all Jellyfin clients using official Discord Social SDK OAuth2, with Admin Dashboard and Plugin Pages support.",
         "versions": [
             {
                 "version": "2.0.1.0",
@@ -19,58 +19,10 @@
                 "sourceUrl": "https://github.com/ZiadSenior/JellyCord/releases/download/v2.0.0.0/jellyfin-discord-rpc_2.0.0.0.zip",
                 "checksum": "716cbd5d37a77690953ba3ece04e55e5",
                 "timestamp": "2026-12-24T21:32:34Z"
-            },
-            {
-                "version": "1.0.5.0",
-                "changelog": "Release v1.0.5.0 for Jellyfin 12.4.0 with Admin Dashboard and optional Plugin Pages support.",
-                "targetAbi": "12.4.0.0",
-                "sourceUrl": "https://github.com/ZiadSenior/JellyCord/releases/download/v1.0.5.0/jellyfin-discord-rpc_1.0.5.0.zip",
-                "checksum": "bcbe2ace2b2c5e5076e40ac39f619c0d",
-                "timestamp": "2026-12-24T21:20:20Z"
-            },
-            {
-                "version": "1.0.4.0",
-                "changelog": "Release v1.0.4.0 for Jellyfin 12.4.0 with Admin Dashboard and optional Plugin Pages support.",
-                "targetAbi": "12.4.0.0",
-                "sourceUrl": "https://github.com/ZiadSenior/JellyCord/releases/download/v1.0.4.0/jellyfin-discord-rpc_1.0.4.0.zip",
-                "checksum": "2f84c8d52d66b14286dd0ccefa9a8a45",
-                "timestamp": "2026-12-24T20:51:11Z"
-            },
-            {
-                "version": "1.0.3.0",
-                "changelog": "Release v1.0.3.0 for Jellyfin 12.4.0 with Admin Dashboard and optional Plugin Pages support.",
-                "targetAbi": "12.4.0.0",
-                "sourceUrl": "https://github.com/ZiadSenior/JellyCord/releases/download/v1.0.3.0/jellyfin-discord-rpc_1.0.3.0.zip",
-                "checksum": "10b350f98f36cb05c0771d50dc77ab7d",
-                "timestamp": "2026-12-24T20:24:24Z"
-            },
-            {
-                "version": "1.0.2.0",
-                "changelog": "Release v1.0.2.0 for Jellyfin 12.4.0 with Admin Dashboard and optional Plugin Pages support.",
-                "targetAbi": "12.4.0.0",
-                "sourceUrl": "https://github.com/ZiadSenior/JellyCord/releases/download/v1.0.2.0/jellyfin-discord-rpc_1.0.2.0.zip",
-                "checksum": "324a0e483a318ce323bf554b7e626d8e",
-                "timestamp": "2026-12-24T20:14:47Z"
-            },
-            {
-                "version": "1.0.1.0",
-                "changelog": "Release v1.0.1.0 for Jellyfin 12.4.0 with Admin Dashboard and optional Plugin Pages support.",
-                "targetAbi": "12.4.0.0",
-                "sourceUrl": "https://github.com/ZiadSenior/JellyCord/releases/download/v1.0.1.0/jellyfin-discord-rpc_1.0.1.0.zip",
-                "checksum": "6785c6809d66dc9ba584057e559ade82",
-                "timestamp": "2026-12-24T19:55:20Z"
-            },
-            {
-                "version": "1.0.0.0",
-                "changelog": "Release v1.0.0.0 for Jellyfin 12.4.0 with Admin Dashboard and optional Plugin Pages support.",
-                "targetAbi": "12.4.0.0",
-                "sourceUrl": "https://github.com/ZiadSenior/JellyCord/releases/download/v1.0.0.0/jellyfin-discord-rpc_1.0.0.0.zip",
-                "checksum": "2737765f1a83b5f8de68f06b5849dda5",
-                "timestamp": "2026-12-24T19:15:26Z"
             }
         ],
         "category": "General",
-        "overview": "Server-side Discord Rich Presence with per-user Plugin Pages support.",
+        "overview": "Server-side Discord Rich Presence via official Discord Social SDK OAuth2, with per-user Plugin Pages support.",
         "guid": "d4c0a9e2-7b31-4f88-9c5d-2e6a1b8f0471"
     }
 ]

@@ -32,7 +32,8 @@ public sealed class DiscordOAuthClient
     public const string AuthorizeUrl = "https://discord.com/oauth2/authorize";
     public const string TokenUrl = "https://discord.com/api/v10/oauth2/token";
     public const string RequiredScopes = "openid sdk.social_layer_presence";
-    public const string OAuthUserAgent = "DiscordBot (https://github.com/ZiadSenior/JellyCord, 2.0.1.0)";
+    public static readonly string OAuthUserAgent =
+        $"DiscordBot (https://github.com/ZiadSenior/JellyCord, {typeof(DiscordOAuthClient).Assembly.GetName().Version?.ToString() ?? "2.1.0.0"})";
     public const long DefaultExpirySeconds = 604_800; // 7 days
 
     private static readonly TimeSpan SessionTtl = TimeSpan.FromMinutes(10);

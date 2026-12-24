@@ -61,7 +61,7 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 ## Options & Troubleshooting
 - **`sdk.social_layer_presence` not granted / `"The requested scope is invalid, unknown, or malformed."`:** This usually means either the application is still a **personal app** (transfer it to a **Developer Team** under **Teams → New Team**) or **Discord Social SDK** has not been enabled yet under **Discord Social SDK → Getting Started** in the Discord Developer Portal.
 - **Invalid OAuth2 redirect_uri:** Make sure the exact URL shown in JellyCord's **Dashboard → Plugins → Discord RPC** (including `http`/`https` and port) is listed under **OAuth2 → Redirects** in the Discord Developer Portal.
-- **Ignored Clients:** Comma-separated client name substrings (case-insensitive), e.g. `AFinity, Jellyfin Origin`, to prevent duplicate cards from clients with built-in RPC.
+- **Ignored Clients:** Comma-separated client name substrings (case-insensitive), e.g. `AFinity, Jellyfin Media Player`, to prevent duplicate cards from clients with built-in RPC.
 - **Public Server URL & Posters:** Private, loopback, LAN, `.local`/`.lan`, and Tailscale/CGNAT (`100.64.0.0/10`) URLs are skipped automatically and fall back to IMDb posters (`images.metahub.space`) and the configured fallback logo URL.
 - **Member List Status Text:** Choose **App name** (*Watching Jellyfin*) or **Media title** (*Watching `<movie/show>`*, via Discord `status_display_type: 2`).
 - **Status stays `Idle`:** Normal! JellyCord connects lazily only while playing media or running **Send Test Presence (30s)**, and disconnects after 15 s idle once stopped.
@@ -76,7 +76,10 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 .\.dotnet\dotnet.exe test -c Release
 .\build-release.ps1
 ```
-Output package: `dist\jellyfin-discord-rpc_2.0.1.0.zip` and updated `manifest.json`.
+Output package: `dist\jellyfin-discord-rpc_<version>.zip` and updated `manifest.json`.
+
+## License
+MIT License — see [LICENSE](LICENSE).
 
 ## AI Usage Disclosure
 This project was designed and implemented with AI assistance (Antigravity).

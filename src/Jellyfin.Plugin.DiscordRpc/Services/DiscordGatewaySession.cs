@@ -101,7 +101,7 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
         Wake();
     }
 
-    public async Task ClearAndStopAsync()
+    private async Task ClearAndStopAsync()
     {
         lock (_stateLock)
         {
@@ -670,7 +670,7 @@ public sealed class DiscordGatewaySession : IAsyncDisposable
                 ["intents"] = 0,
                 ["properties"] = new JsonObject
                 {
-                    ["os"] = "Linux",
+                    ["os"] = OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "macOS" : "Linux",
                     ["browser"] = "JellyCord",
                     ["device"] = "JellyCord",
                 },

@@ -18,6 +18,7 @@ public sealed class DiscordRpcManager
     private readonly ConcurrentDictionary<Guid, DiscordGatewaySession> _gateways = new();
     private readonly ConcurrentDictionary<Guid, object> _userLocks = new();
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _refreshLocks = new();
+    private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _presenceLocks = new();
     private readonly ConcurrentDictionary<Guid, Dictionary<string, PlaybackSnapshot>> _sessions = new();
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _testTimers = new();
     private readonly ConcurrentDictionary<Guid, JsonObject?> _lastSentActivities = new();
@@ -278,6 +279,10 @@ public sealed class DiscordRpcManager
         {
             await gw.DisposeAsync().ConfigureAwait(false);
         }
+
+        _userLocks.Clear();
+        _refreshLocks.Clear();
+        _presenceLocks.Clear();
     }
 
     private static string ResolveClientId(PluginConfiguration global, UserDiscordConfig userCfg)
@@ -322,6 +327,8 @@ public sealed class DiscordRpcManager
 
     private async Task RefreshUserPresenceAsync(Guid userId)
     {
+        var sem = _presenceLocks.GetOrAdd(userId, _ => new SemaphoreSlim(1, 1));
+        await sem.WaitAsync().ConfigureAwait(false);
         try
         {
             var global = Plugin.Instance?.ReadConfigSnapshot();
@@ -421,6 +428,10 @@ public sealed class DiscordRpcManager
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Error refreshing Discord presence for user {UserId}", userId);
+        }
+        finally
+        {
+            sem.Release();
         }
     }
 

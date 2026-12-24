@@ -240,4 +240,37 @@ public class DiscordPresenceFormatterTests
         Assert.Equal(Uri.UriSchemeHttps, uri!.Scheme);
         Assert.NotEqual(PluginConfiguration.LegacyBrokenFallbackLogoUrl, PluginConfiguration.BuiltInFallbackLogoUrl);
     }
+
+    [Fact]
+    public void BuildActivity_PrefersOAuthClientIdOverCustomAndDefault()
+    {
+        var pb = new PlaybackSnapshot
+        {
+            IsActive = true,
+            Kind = MediaKind.Movie,
+            Title = "Dune",
+            PositionMs = 0,
+            DurationMs = 1_000_000,
+        };
+        var cfg = new UserDiscordConfig
+        {
+            OAuthClientId = "111111111111111111",
+            CustomApplicationId = "222222222222222222",
+        };
+
+        var act = DiscordPresenceFormatter.BuildActivity(
+            pb, cfg, "333333333333333333", "Jellyfin", 1_798_000_000_000, null, null);
+        Assert.NotNull(act);
+        Assert.Equal("111111111111111111", act!["application_id"]!.GetValue<string>());
+
+        cfg.OAuthClientId = string.Empty;
+        var customAct = DiscordPresenceFormatter.BuildActivity(
+            pb, cfg, "333333333333333333", "Jellyfin", 1_798_000_000_000, null, null);
+        Assert.Equal("222222222222222222", customAct!["application_id"]!.GetValue<string>());
+
+        cfg.CustomApplicationId = string.Empty;
+        var defaultAct = DiscordPresenceFormatter.BuildActivity(
+            pb, cfg, "333333333333333333", "Jellyfin", 1_798_000_000_000, null, null);
+        Assert.Equal("333333333333333333", defaultAct!["application_id"]!.GetValue<string>());
+    }
 }

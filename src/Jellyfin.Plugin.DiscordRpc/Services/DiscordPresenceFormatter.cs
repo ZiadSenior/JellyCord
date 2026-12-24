@@ -167,11 +167,13 @@ public static class DiscordPresenceFormatter
         }
 
         var appName = string.IsNullOrWhiteSpace(defaultAppName) ? "Jellyfin" : defaultAppName.Trim();
-        var appId = IsValidAppId(userCfg.CustomApplicationId)
-            ? userCfg.CustomApplicationId.Trim()
-            : IsValidAppId(defaultAppId)
-                ? defaultAppId!.Trim()
-                : PluginConfiguration.BuiltInApplicationId;
+        var appId = IsValidAppId(userCfg.OAuthClientId)
+            ? userCfg.OAuthClientId.Trim()
+            : IsValidAppId(userCfg.CustomApplicationId)
+                ? userCfg.CustomApplicationId.Trim()
+                : IsValidAppId(defaultAppId)
+                    ? defaultAppId!.Trim()
+                    : PluginConfiguration.BuiltInApplicationId;
 
         var activityType = pb.Kind == MediaKind.Audio ? 2 : 3;
         var (details, state, largeText) = FormatText(pb, userCfg.ShowClientName, appName);

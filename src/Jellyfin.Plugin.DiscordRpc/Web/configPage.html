@@ -13,8 +13,8 @@
                 <div class="fieldDescription" style="margin-bottom: 1.25em; padding: 0.9em 1em; border-radius: 6px; background: rgba(255,255,255,0.06); border-left: 3px solid #5865F2;">
                     Uses Discord's official <strong>Social SDK OAuth2</strong> flow (<code>openid sdk.social_layer_presence</code> with PKCE) — no user tokens, no Discord Desktop required on the server, and automatic token refresh.
                     <ol style="margin: 0.6em 0 0.6em 1.2em; padding: 0; line-height: 1.6;">
-                        <li>Open the <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord Developer Portal</a> and select your app.</li>
-                        <li>Enable <strong>Discord Social SDK</strong> and turn on <strong>Public Client</strong> under <strong>OAuth2</strong>.</li>
+                        <li>Open the <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord Developer Portal</a> and select your app (if it is a personal app, transfer it to a <strong>Developer Team</strong> under <strong>Teams → New Team</strong> first).</li>
+                        <li>Open <strong>Discord Social SDK → Getting Started</strong> to enable <strong>Discord Social SDK</strong>, then turn on <strong>Public Client</strong> under <strong>OAuth2</strong>.</li>
                         <li>Add the Redirect URI below under <strong>OAuth2 → Redirects</strong>.</li>
                     </ol>
                     <div style="display: flex; align-items: center; gap: 0.6em; margin-top: 0.6em; flex-wrap: wrap;">
@@ -150,7 +150,7 @@
 
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="drpcIgnoredClients">Ignored Clients (comma-separated)</label>
-                        <input id="drpcIgnoredClients" type="text" is="emby-input" placeholder="e.g. AFinity, Jellyfin Origin" />
+                        <input id="drpcIgnoredClients" type="text" is="emby-input" placeholder="e.g. AFinity, Jellyfin Media Player" />
                         <div class="fieldDescription">Useful if a client already sends its own Discord Rich Presence to avoid duplicates.</div>
                     </div>
 

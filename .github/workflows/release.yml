@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Plugin version (e.g. 1.0.0.0)'
+        description: 'Plugin version (e.g. 2.1.0.0)'
         required: true
-        default: '1.0.0.0'
+        default: '2.1.0.0'
 
 permissions:
   contents: write
@@ -90,7 +90,7 @@ jobs:
 
           entry = {
               "version": version,
-              "changelog": f"Release {tag} for Jellyfin 12.4.0 with Admin Dashboard and optional Plugin Pages support.",
+              "changelog": f"Release {tag} for Jellyfin 12.4.0 with Discord Social SDK OAuth2, Admin Dashboard, and optional Plugin Pages support.",
               "targetAbi": "12.4.0.0",
               "sourceUrl": f"https://github.com/{repo}/releases/download/{tag}/{zip_name}",
               "checksum": checksum,

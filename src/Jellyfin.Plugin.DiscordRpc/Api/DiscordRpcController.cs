@@ -246,21 +246,21 @@ public sealed class DiscordRpcController : ControllerBase
         }
 
         var pubUrl = request.PublicServerUrl?.Trim() ?? string.Empty;
-        if (!string.IsNullOrEmpty(pubUrl) && !Uri.TryCreate(pubUrl, UriKind.Absolute, out _))
+        if (!string.IsNullOrEmpty(pubUrl) && !IsHttpUrl(pubUrl))
         {
             return BadRequest(new ActionResultDto(false, "Public Server URL must be a valid http:// or https:// URL."));
         }
 
         var redirectOverride = request.OAuthRedirectUri?.Trim() ?? string.Empty;
-        if (!string.IsNullOrEmpty(redirectOverride) && !Uri.TryCreate(redirectOverride, UriKind.Absolute, out _))
+        if (!string.IsNullOrEmpty(redirectOverride) && !IsHttpUrl(redirectOverride))
         {
             return BadRequest(new ActionResultDto(false, "OAuth Redirect URI must be a valid http:// or https:// URL."));
         }
 
         var logoUrl = request.FallbackLogoUrl?.Trim() ?? string.Empty;
-        if (!string.IsNullOrEmpty(logoUrl) && !Uri.TryCreate(logoUrl, UriKind.Absolute, out _))
+        if (!string.IsNullOrEmpty(logoUrl) && !IsHttpUrl(logoUrl))
         {
-            return BadRequest(new ActionResultDto(false, "Fallback Logo URL must be a valid URL."));
+            return BadRequest(new ActionResultDto(false, "Fallback Logo URL must be a valid http:// or https:// URL."));
         }
 
         plugin.UpdateConfig(cfg =>
@@ -472,6 +472,10 @@ public sealed class DiscordRpcController : ControllerBase
             ? global.DefaultApplicationId.Trim()
             : PluginConfiguration.BuiltInApplicationId;
     }
+
+    private static bool IsHttpUrl(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
     private static string SanitizeReturnUrl(string? raw)
     {

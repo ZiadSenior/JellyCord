@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "2.0.1.0",
+    [string]$Version = "2.1.0.0",
     [string]$RepoSlug = "ZiadSenior/JellyCord"
 )
 
@@ -30,14 +30,14 @@ $manifest = @(
     @{
         guid = "d4c0a9e2-7b31-4f88-9c5d-2e6a1b8f0471"
         name = "Discord RPC"
-        description = "Show what users are watching on Discord Rich Presence across all Jellyfin clients, with Admin Dashboard and Plugin Pages support."
-        overview = "Server-side Discord Rich Presence with per-user Plugin Pages support."
+        description = "Show what users are watching on Discord Rich Presence across all Jellyfin clients using official Discord Social SDK OAuth2, with Admin Dashboard and Plugin Pages support."
+        overview = "Server-side Discord Rich Presence via official Discord Social SDK OAuth2, with per-user Plugin Pages support."
         owner = "ZiadSenior"
         category = "General"
         versions = @(
             @{
                 version = $Version
-                changelog = "Initial release for Jellyfin 12.4.0 with Admin Dashboard and optional Plugin Pages support."
+                changelog = "Release v$Version for Jellyfin 12.4.0 with Discord Social SDK OAuth2, Admin Dashboard, and optional Plugin Pages support."
                 targetAbi = "12.4.0.0"
                 sourceUrl = "https://github.com/$RepoSlug/releases/download/v$Version/$zipName"
                 checksum = $md5
