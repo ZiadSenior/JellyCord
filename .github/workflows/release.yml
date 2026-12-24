@@ -1,0 +1,123 @@
+name: Build and Release Plugin
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Plugin version (e.g. 1.0.0.0)'
+        required: true
+        default: '1.0.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Determine version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="${{ inputs.version }}"
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=v$VERSION" >> "$GITHUB_ENV"
+          echo "ZIP_NAME=jellyfin-discord-rpc_${VERSION}.zip" >> "$GITHUB_ENV"
+
+      - name: Run unit tests
+        run: dotnet test -c Release
+
+      - name: Publish plugin
+        run: |
+          mkdir -p dist/stage
+          dotnet publish src/Jellyfin.Plugin.DiscordRpc/Jellyfin.Plugin.DiscordRpc.csproj \
+            -c Release \
+            -p:Version="$VERSION" \
+            -p:AssemblyVersion="$VERSION" \
+            -p:FileVersion="$VERSION" \
+            -o dist/stage
+
+      - name: Package ZIP and compute MD5
+        run: |
+          cd dist/stage
+          zip -j "../$ZIP_NAME" Jellyfin.Plugin.DiscordRpc.dll
+          cd ../..
+          MD5=$(md5sum "dist/$ZIP_NAME" | awk '{print $1}')
+          TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          echo "MD5=$MD5" >> "$GITHUB_ENV"
+          echo "TIMESTAMP=$TS" >> "$GITHUB_ENV"
+          echo "Packaged dist/$ZIP_NAME (MD5: $MD5)"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist/$ZIP_NAME" --clobber
+          else
+            gh release create "$TAG" "dist/$ZIP_NAME" \
+              --title "JellyCord $TAG" \
+              --notes "JellyCord (Discord RPC plugin for Jellyfin 12.4.0) $TAG release."
+          fi
+
+      - name: Update manifest.json on main
+        run: |
+          python3 - <<'EOF'
+          import json, os
+
+          version = os.environ["VERSION"]
+          tag = os.environ["TAG"]
+          zip_name = os.environ["ZIP_NAME"]
+          checksum = os.environ["MD5"]
+          timestamp = os.environ["TIMESTAMP"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+
+          entry = {
+              "version": version,
+              "changelog": f"Release {tag} for Jellyfin 12.4.0 with Admin Dashboard and optional Plugin Pages support.",
+              "targetAbi": "12.4.0.0",
+              "sourceUrl": f"https://github.com/{repo}/releases/download/{tag}/{zip_name}",
+              "checksum": checksum,
+              "timestamp": timestamp,
+          }
+
+          with open("manifest.json", "r", encoding="utf-8-sig") as f:
+              manifest = json.load(f)
+
+          if not isinstance(manifest, list):
+              manifest = [manifest]
+
+          versions = [v for v in manifest[0].get("versions", []) if v.get("version") != version]
+          versions.insert(0, entry)
+          manifest[0]["versions"] = versions
+
+          with open("manifest.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=4)
+              f.write("\n")
+          EOF
+
+      - name: Commit and push updated manifest.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update manifest.json for $TAG [skip ci]"
+            git push origin HEAD:main
+          fi
