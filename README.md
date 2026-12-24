@@ -79,7 +79,7 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 Output package: `dist\jellyfin-discord-rpc_<version>.zip` and updated `manifest.json`.
 
 ## License
-MIT License — see [LICENSE](LICENSE).
+GNU General Public License v3.0 (GPL-3.0) — see [LICENSE](LICENSE).
 
 ## AI Usage Disclosure
 This project was designed and implemented with AI assistance (Antigravity).
