@@ -299,7 +299,7 @@ public sealed class DiscordRpcManager
 
         return DiscordPresenceFormatter.IsValidAppId(global.DefaultApplicationId)
             ? global.DefaultApplicationId.Trim()
-            : PluginConfiguration.BuiltInApplicationId;
+            : string.Empty;
     }
 
     private void RemoveSessionInternal(Guid userId, string sessionId)
@@ -379,19 +379,22 @@ public sealed class DiscordRpcManager
             if (userCfg.ShowArtwork)
             {
                 var appId = ResolveClientId(global, userCfg);
-                using var artCts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-                var posterUrl = DiscordPresenceFormatter.PickArtworkUrl(active, global.PublicServerUrl);
+                if (!string.IsNullOrEmpty(appId))
+                {
+                    using var artCts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+                    var posterUrl = DiscordPresenceFormatter.PickArtworkUrl(active, global.PublicServerUrl);
 
-                var largeTask = !string.IsNullOrWhiteSpace(posterUrl)
-                    ? _artworkResolver.ResolveAsync(appId, accessToken, posterUrl, artCts.Token)
-                    : Task.FromResult<string?>(null);
-                var smallTask = !string.IsNullOrWhiteSpace(global.FallbackLogoUrl)
-                    ? _artworkResolver.ResolveAsync(appId, accessToken, global.FallbackLogoUrl, artCts.Token)
-                    : Task.FromResult<string?>(null);
+                    var largeTask = !string.IsNullOrWhiteSpace(posterUrl)
+                        ? _artworkResolver.ResolveAsync(appId, accessToken, posterUrl, artCts.Token)
+                        : Task.FromResult<string?>(null);
+                    var smallTask = !string.IsNullOrWhiteSpace(global.FallbackLogoUrl)
+                        ? _artworkResolver.ResolveAsync(appId, accessToken, global.FallbackLogoUrl, artCts.Token)
+                        : Task.FromResult<string?>(null);
 
-                await Task.WhenAll(largeTask, smallTask).ConfigureAwait(false);
-                largeAsset = await largeTask.ConfigureAwait(false);
-                smallAsset = await smallTask.ConfigureAwait(false);
+                    await Task.WhenAll(largeTask, smallTask).ConfigureAwait(false);
+                    largeAsset = await largeTask.ConfigureAwait(false);
+                    smallAsset = await smallTask.ConfigureAwait(false);
+                }
             }
 
             // Re-read best session in case playback stopped while resolving artwork

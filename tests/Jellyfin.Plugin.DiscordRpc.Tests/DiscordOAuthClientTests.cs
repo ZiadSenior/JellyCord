@@ -20,13 +20,13 @@ public class DiscordOAuthClientTests
     public void BuildAuthorizeUrl_ContainsPkceAndRequiredScopes()
     {
         var url = DiscordOAuthClient.BuildAuthorizeUrl(
-            "1213221150495342674",
+            "1234567890123456789",
             "http://localhost:8096/DiscordRpc/OAuth/Callback",
             "state123",
             "challenge456");
 
         Assert.StartsWith("https://discord.com/oauth2/authorize?", url);
-        Assert.Contains("client_id=1213221150495342674", url);
+        Assert.Contains("client_id=1234567890123456789", url);
         Assert.Contains("response_type=code", url);
         Assert.Contains("redirect_uri=http%3A%2F%2Flocalhost%3A8096%2FDiscordRpc%2FOAuth%2FCallback", url);
         Assert.Contains("scope=openid%20sdk.social_layer_presence", url);
@@ -49,12 +49,12 @@ public class DiscordOAuthClientTests
             }
             """;
 
-        var result = DiscordOAuthClient.ParseTokenResponse(json, "1213221150495342674", null, nowMs);
+        var result = DiscordOAuthClient.ParseTokenResponse(json, "1234567890123456789", null, nowMs);
         Assert.True(result.Ok);
         Assert.Equal("abc_access", result.AccessToken);
         Assert.Equal("xyz_refresh", result.RefreshToken);
         Assert.Equal(nowMs + 3_600_000, result.ExpiresAtMs);
-        Assert.Equal("1213221150495342674", result.ClientId);
+        Assert.Equal("1234567890123456789", result.ClientId);
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public class DiscordOAuthClientTests
             }
             """;
 
-        var result = DiscordOAuthClient.ParseTokenResponse(json, "1213221150495342674", "old_refresh", 1_000);
+        var result = DiscordOAuthClient.ParseTokenResponse(json, "1234567890123456789", "old_refresh", 1_000);
         Assert.True(result.Ok);
         Assert.Equal("old_refresh", result.RefreshToken);
         Assert.Equal(1_000 + (DiscordOAuthClient.DefaultExpirySeconds * 1_000), result.ExpiresAtMs);
@@ -85,7 +85,7 @@ public class DiscordOAuthClientTests
             }
             """;
 
-        var result = DiscordOAuthClient.ParseTokenResponse(json, "1213221150495342674", null, 0);
+        var result = DiscordOAuthClient.ParseTokenResponse(json, "1234567890123456789", null, 0);
         Assert.False(result.Ok);
         Assert.Contains("sdk.social_layer_presence", result.Error);
     }
@@ -101,7 +101,7 @@ public class DiscordOAuthClientTests
             }
             """;
 
-        var result = DiscordOAuthClient.ParseTokenResponse(json, "1213221150495342674", null, 0);
+        var result = DiscordOAuthClient.ParseTokenResponse(json, "1234567890123456789", null, 0);
         Assert.False(result.Ok);
     }
 
@@ -111,6 +111,6 @@ public class DiscordOAuthClientTests
         var version = typeof(DiscordOAuthClient).Assembly.GetName().Version?.ToString();
         Assert.False(string.IsNullOrWhiteSpace(version));
         Assert.Equal($"DiscordBot (https://github.com/ZiadSenior/JellyCord, {version})", DiscordOAuthClient.OAuthUserAgent);
-        Assert.Contains("2.1.0.0", DiscordOAuthClient.OAuthUserAgent);
+        Assert.Contains("2.1.1.0", DiscordOAuthClient.OAuthUserAgent);
     }
 }

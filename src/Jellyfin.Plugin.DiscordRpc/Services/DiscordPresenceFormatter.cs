@@ -173,7 +173,12 @@ public static class DiscordPresenceFormatter
                 ? userCfg.CustomApplicationId.Trim()
                 : IsValidAppId(defaultAppId)
                     ? defaultAppId!.Trim()
-                    : PluginConfiguration.BuiltInApplicationId;
+                    : string.Empty;
+
+        if (string.IsNullOrEmpty(appId))
+        {
+            return null;
+        }
 
         var activityType = pb.Kind == MediaKind.Audio ? 2 : 3;
         var (details, state, largeText) = FormatText(pb, userCfg.ShowClientName, appName);

@@ -265,7 +265,7 @@ public sealed class DiscordRpcController : ControllerBase
 
         plugin.UpdateConfig(cfg =>
         {
-            cfg.DefaultApplicationId = string.IsNullOrEmpty(appId) ? PluginConfiguration.BuiltInApplicationId : appId;
+            cfg.DefaultApplicationId = appId;
             cfg.DefaultAppName = string.IsNullOrWhiteSpace(request.DefaultAppName) ? "Jellyfin" : request.DefaultAppName.Trim();
             cfg.PublicServerUrl = pubUrl.TrimEnd('/');
             cfg.OAuthRedirectUri = redirectOverride;
@@ -377,6 +377,12 @@ public sealed class DiscordRpcController : ControllerBase
         var global = Plugin.Instance?.ReadConfigSnapshot() ?? new PluginConfiguration();
         var userCfg = global.Users.FirstOrDefault(x => x.UserId == userId);
         var clientId = ResolveClientId(global, userCfg);
+        if (string.IsNullOrEmpty(clientId))
+        {
+            return BadRequest(new ActionResultDto(
+                false,
+                "Set a Default Discord Application ID in Dashboard → Plugins → Discord RPC (or a Custom Application ID) before signing in."));
+        }
         var redirectUri = ResolveRedirectUri(global, request?.Origin);
         var returnUrl = SanitizeReturnUrl(request?.ReturnUrl);
         var (authorizeUrl, usedRedirect) = _oauthClient.CreateSession(userId, clientId, redirectUri, returnUrl);
@@ -470,7 +476,7 @@ public sealed class DiscordRpcController : ControllerBase
 
         return DiscordPresenceFormatter.IsValidAppId(global.DefaultApplicationId)
             ? global.DefaultApplicationId.Trim()
-            : PluginConfiguration.BuiltInApplicationId;
+            : string.Empty;
     }
 
     private static bool IsHttpUrl(string value) =>

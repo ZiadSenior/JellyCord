@@ -7,13 +7,12 @@ namespace Jellyfin.Plugin.DiscordRpc.Configuration;
 /// </summary>
 public class PluginConfiguration : BasePluginConfiguration
 {
-    public const string BuiltInApplicationId = "1213221150495342674";
     public const string LegacyBrokenFallbackLogoUrl =
         "https://raw.githubusercontent.com/jellyfin/jellyfin-ux/master/branding/Android/mipmap-xxxhdpi/ic_launcher.png";
     public const string BuiltInFallbackLogoUrl =
         "https://raw.githubusercontent.com/jellyfin/jellyfin-media-player/master/resources/images/icon.png";
 
-    public string DefaultApplicationId { get; set; } = BuiltInApplicationId;
+    public string DefaultApplicationId { get; set; } = string.Empty;
 
     public string DefaultAppName { get; set; } = "Jellyfin";
 

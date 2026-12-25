@@ -2,7 +2,7 @@
 
 Server-side **Discord Rich Presence** plugin for **Jellyfin 12.4.0** (`.NET 10.0`), powered by Discord's official **Social SDK OAuth2 + PKCE** flow (`openid sdk.social_layer_presence`).
 
-Works automatically across **all Jellyfin clients** (web, desktop, mobile, TV, Kodi, Jellyfin Origin, AFinity, etc.) — **no Discord Desktop app required on the server** and **no user tokens required**.
+Works automatically across **all Jellyfin clients** (web, desktop, mobile, TV, Kodi, Prism, AFinity, etc.) — **no Discord Desktop app required on the server** and **no user tokens required**.
 
 ## Plugin Repository URL
 Add this URL in **Dashboard → Plugins → Repositories**:
@@ -13,7 +13,7 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 ## Features
 - **Official Discord Social SDK OAuth2 + PKCE:** One-click **Sign in with Discord** with automatic token refresh — no copying tokens from DevTools, no client secret, no forced sign-outs.
 - **All clients supported:** Subscribes to Jellyfin `ISessionManager` events (`PlaybackStart`, `PlaybackProgress`, `PlaybackStopped`).
-- **Movies, TV Episodes, Music, & Live TV:** Formats `Watching` (`type: 3`) and `Listening` (`type: 2`) cards with `Title (Year)`, `S01E01 · Episode Title`, live progress bar (Unix ms timestamps), pause sync, and optional client name (`Watching on Jellyfin Origin`).
+- **Movies, TV Episodes, Music, & Live TV:** Formats `Watching` (`type: 3`) and `Listening` (`type: 2`) cards with `Title (Year)`, `S01E01 · Episode Title`, live progress bar (Unix ms timestamps), pause sync, and optional client name (`Watching on Prism`).
 - **Artwork proxy:** Uses Discord's `/applications/{appId}/external-assets` proxy with public HTTPS filtering (skips LAN/private/Tailscale URLs), IMDb poster fallback (`images.metahub.space`), and fallback logo icon.
 - **Lazy, rate-limited Gateway:** Connects only while a user is playing media (or running the 30s test), suppresses redundant progress-jitter updates (5 s drift tolerance), and disconnects after 15 s idle once cleared.
 - **Admin Dashboard + Optional Plugin Pages:**
@@ -31,7 +31,7 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 4. *(Optional — for non-admin self-service)* Install **Plugin Pages** (v3+) and **File Transformation** so every Jellyfin user gets their own **Discord RPC** settings page in the user menu.
 
 ## Discord Developer Portal Setup (One-Time, Server Admin)
-1. Open https://discord.com/developers/applications and select your application (default ID: `1213221150495342674`, or create your own app and name it whatever you want displayed on Discord, e.g. `Jellyfin`).
+1. Open https://discord.com/developers/applications and create a new application (name it whatever you want displayed on Discord, e.g. `Jellyfin`), then copy its **Application ID** from **General Information** to paste into **Default Discord Application ID** in **Dashboard → Plugins → Discord RPC**.
    - **Important:** Discord requires the application to belong to a **Developer Team** before Social SDK scopes work. If it is currently a personal app, go to **Teams → New Team**, create a team, and transfer the app to that team first.
 2. In the left sidebar, open **Discord Social SDK → Getting Started** and enable **Discord Social SDK** for the application so Discord grants the `sdk.social_layer_presence` scope.
 3. Open **OAuth2** in the left sidebar:
@@ -45,7 +45,7 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 
 ### Method 1 — Admin Dashboard (works out of the box)
 1. Open **Dashboard → Plugins → Discord RPC**.
-2. Under **Global Settings**, verify **Default Discord Application ID** (and optionally **App Display Name**, **Public Server URL** for posters, or **OAuth2 Redirect URI Override**), then click **Save Global Settings**.
+2. Under **Global Settings**, paste your Discord **Application ID** into **Default Discord Application ID** (and optionally set **App Display Name**, **Public Server URL** for posters, or **OAuth2 Redirect URI Override**), then click **Save Global Settings**.
 3. Under **User Configuration**, select the Jellyfin user from the dropdown and click **Sign in with Discord**.
 4. Authorize on Discord — you'll be redirected straight back to Jellyfin with your Discord username connected.
 5. Click **Send Test Presence (30s)** to verify your *Watching* card appears on Discord.

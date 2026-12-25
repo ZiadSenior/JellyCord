@@ -8,7 +8,7 @@ namespace Jellyfin.Plugin.DiscordRpc.Tests;
 public class DiscordPresenceFormatterTests
 {
     [Theory]
-    [InlineData("1213221150495342674", true)]
+    [InlineData("1234567890123456789", true)]
     [InlineData("12345", false)]
     [InlineData("158572372008789618a", false)]
     [InlineData("", false)]
@@ -90,12 +90,12 @@ public class DiscordPresenceFormatterTests
         const long nowMs = 1_798_000_000_000;
 
         var act = DiscordPresenceFormatter.BuildActivity(
-            pb, cfg, null, "Jellyfin", nowMs, "mp:external/poster", "mp:external/logo");
+            pb, cfg, "1234567890123456789", "Jellyfin", nowMs, "mp:external/poster", "mp:external/logo");
 
         Assert.NotNull(act);
         Assert.Equal("Jellyfin", act!["name"]!.GetValue<string>());
         Assert.Equal(3, act["type"]!.GetValue<int>());
-        Assert.Equal(PluginConfiguration.BuiltInApplicationId, act["application_id"]!.GetValue<string>());
+        Assert.Equal("1234567890123456789", act["application_id"]!.GetValue<string>());
         Assert.Null(act["status_display_type"]);
         Assert.Equal("Interstellar (2014)", act["details"]!.GetValue<string>());
         Assert.Equal("Watching on Jellyfin Origin", act["state"]!.GetValue<string>());
@@ -128,7 +128,7 @@ public class DiscordPresenceFormatterTests
             StatusDisplayMode = "title",
         };
 
-        var act = DiscordPresenceFormatter.BuildActivity(pb, cfg, null, "Jellyfin", 1_798_000_000_000, null, "mp:external/logo");
+        var act = DiscordPresenceFormatter.BuildActivity(pb, cfg, "1234567890123456789", "Jellyfin", 1_798_000_000_000, null, "mp:external/logo");
         Assert.NotNull(act);
         Assert.Equal(2, act!["status_display_type"]!.GetValue<int>());
         Assert.Equal("Breaking Bad", act["details"]!.GetValue<string>());
@@ -155,7 +155,7 @@ public class DiscordPresenceFormatterTests
             DurationMs = 275_000,
         };
         var cfg = new UserDiscordConfig();
-        var act = DiscordPresenceFormatter.BuildActivity(audio, cfg, null, "Jellyfin", 1_000_000, null, null);
+        var act = DiscordPresenceFormatter.BuildActivity(audio, cfg, "1234567890123456789", "Jellyfin", 1_000_000, null, null);
         Assert.NotNull(act);
         Assert.Equal(2, act!["type"]!.GetValue<int>());
         Assert.Equal("Time", act["details"]!.GetValue<string>());
@@ -169,7 +169,7 @@ public class DiscordPresenceFormatterTests
             Title = "News HD",
             ClientName = "Web",
         };
-        var liveAct = DiscordPresenceFormatter.BuildActivity(live, cfg, null, "Jellyfin", 1_000_000, null, null);
+        var liveAct = DiscordPresenceFormatter.BuildActivity(live, cfg, "1234567890123456789", "Jellyfin", 1_000_000, null, null);
         Assert.NotNull(liveAct);
         Assert.Equal(3, liveAct!["type"]!.GetValue<int>());
         Assert.Equal("Live TV on Web", liveAct["state"]!.GetValue<string>());
@@ -192,24 +192,24 @@ public class DiscordPresenceFormatterTests
         var cfg = new UserDiscordConfig { ShowClientName = true, ShowProgressBar = true, ShowArtwork = true };
         const long nowMs = 1_798_000_000_000;
 
-        var a = DiscordPresenceFormatter.BuildActivity(pb, cfg, null, "Jellyfin", nowMs, "mp:ext/p", "mp:ext/l");
+        var a = DiscordPresenceFormatter.BuildActivity(pb, cfg, "1234567890123456789", "Jellyfin", nowMs, "mp:ext/p", "mp:ext/l");
         // Small 400 ms progress jitter -> suppressed
         var jitter = DiscordPresenceFormatter.BuildActivity(
-            pb with { PositionMs = 600_400 }, cfg, null, "Jellyfin", nowMs, "mp:ext/p", "mp:ext/l");
+            pb with { PositionMs = 600_400 }, cfg, "1234567890123456789", "Jellyfin", nowMs, "mp:ext/p", "mp:ext/l");
         Assert.True(DiscordPresenceFormatter.IsEffectivelySameActivity(a, jitter));
 
         // 10 s seek -> sent
         var seeked = DiscordPresenceFormatter.BuildActivity(
-            pb with { PositionMs = 610_000 }, cfg, null, "Jellyfin", nowMs, "mp:ext/p", "mp:ext/l");
+            pb with { PositionMs = 610_000 }, cfg, "1234567890123456789", "Jellyfin", nowMs, "mp:ext/p", "mp:ext/l");
         Assert.False(DiscordPresenceFormatter.IsEffectivelySameActivity(a, seeked));
 
         // Pause -> sent
         var paused = DiscordPresenceFormatter.BuildActivity(
-            pb with { IsPaused = true }, cfg, null, "Jellyfin", nowMs, "mp:ext/p", "mp:ext/l");
+            pb with { IsPaused = true }, cfg, "1234567890123456789", "Jellyfin", nowMs, "mp:ext/p", "mp:ext/l");
         Assert.False(DiscordPresenceFormatter.IsEffectivelySameActivity(a, paused));
 
         // Artwork newly resolved -> sent
-        var noArt = DiscordPresenceFormatter.BuildActivity(pb, cfg, null, "Jellyfin", nowMs, null, null);
+        var noArt = DiscordPresenceFormatter.BuildActivity(pb, cfg, "1234567890123456789", "Jellyfin", nowMs, null, null);
         Assert.False(DiscordPresenceFormatter.IsEffectivelySameActivity(noArt, a));
 
         // Null checks
@@ -272,5 +272,24 @@ public class DiscordPresenceFormatterTests
         var defaultAct = DiscordPresenceFormatter.BuildActivity(
             pb, cfg, "333333333333333333", "Jellyfin", 1_798_000_000_000, null, null);
         Assert.Equal("333333333333333333", defaultAct!["application_id"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void BuildActivity_ReturnsNull_WhenNoValidApplicationId()
+    {
+        var pb = new PlaybackSnapshot
+        {
+            IsActive = true,
+            Kind = MediaKind.Movie,
+            Title = "Dune",
+            PositionMs = 0,
+            DurationMs = 1_000_000,
+        };
+        var cfg = new UserDiscordConfig();
+
+        Assert.Null(DiscordPresenceFormatter.BuildActivity(
+            pb, cfg, null, "Jellyfin", 1_798_000_000_000, null, null));
+        Assert.Null(DiscordPresenceFormatter.BuildActivity(
+            pb, cfg, "", "Jellyfin", 1_798_000_000_000, null, null));
     }
 }
