@@ -6,6 +6,14 @@
         "description": "Show what users are watching on Discord Rich Presence across all Jellyfin clients using official Discord Social SDK OAuth2, with Admin Dashboard and Plugin Pages support.",
         "versions": [
             {
+                "version": "2.1.3.0",
+                "changelog": "Release v2.1.3.0 for Jellyfin 12.4.0 with Discord Social SDK OAuth2, Admin Dashboard, and optional Plugin Pages support.",
+                "targetAbi": "12.4.0.0",
+                "sourceUrl": "https://github.com/ZiadSenior/JellyCord/releases/download/v2.1.3.0/jellyfin-discord-rpc_2.1.3.0.zip",
+                "checksum": "d67153a215e62bb6a15d92e6d0f15685",
+                "timestamp": "2026-12-26T03:24:56Z"
+            },
+            {
                 "version": "2.1.2.0",
                 "changelog": "Release v2.1.2.0 for Jellyfin 12.4.0 with Discord Social SDK OAuth2, Admin Dashboard, and optional Plugin Pages support.",
                 "targetAbi": "12.4.0.0",
