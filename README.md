@@ -79,6 +79,9 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 ```
 Output package: `dist\jellyfin-discord-rpc_<version>.zip` and updated `manifest.json`.
 
+## Support
+If you enjoy JellyCord and want to support development, you can buy me a coffee on [Ko-fi](https://ko-fi.com/ziadsenior).
+
 ## License
 GNU General Public License v3.0 (GPL-3.0) — see [LICENSE](LICENSE).
 
