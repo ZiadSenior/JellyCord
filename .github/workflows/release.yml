@@ -103,6 +103,8 @@ jobs:
           if not isinstance(manifest, list):
               manifest = [manifest]
 
+          manifest[0]["name"] = "JellyCord"
+          manifest[0]["imageUrl"] = f"https://raw.githubusercontent.com/{repo}/main/assets/logo.png"
           versions = [v for v in manifest[0].get("versions", []) if v.get("version") != version]
           versions.insert(0, entry)
           manifest[0]["versions"] = versions

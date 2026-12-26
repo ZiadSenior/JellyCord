@@ -18,7 +18,7 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 - **Artwork proxy:** Uses Discord's `/applications/{appId}/external-assets` proxy with public HTTPS filtering (skips LAN/private/Tailscale URLs), IMDb poster fallback (`images.metahub.space`), and fallback logo icon.
 - **Lazy, rate-limited Gateway:** Connects only while a user is playing media (or running the 30s test), suppresses redundant progress-jitter updates (5 s drift tolerance), and disconnects after 15 s idle once cleared.
 - **Admin Dashboard + Optional Plugin Pages:**
-  - Works out of the box via **Dashboard → Plugins → Discord RPC**.
+  - Works out of the box via **Dashboard → Plugins → JellyCord**.
   - When **Plugin Pages** (`3.x`) is installed, automatically adds a **Discord RPC** entry to every user's menu so non-admin users can sign in and manage their own presence.
 - **Duplicate prevention:** Per-user **Ignored Clients** list (comma-separated) so clients running their own RPC don't conflict.
 
@@ -28,16 +28,16 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
    ```
    https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
    ```
-3. Go to **Dashboard → Plugins → Catalog**, find **Discord RPC** under **General**, click **Install**, and restart Jellyfin Server.
+3. Go to **Dashboard → Plugins → Catalog**, find **JellyCord** under **General**, click **Install**, and restart Jellyfin Server.
 4. *(Optional — for non-admin self-service)* Install **Plugin Pages** (v3+) and **File Transformation** so every Jellyfin user gets their own **Discord RPC** settings page in the user menu.
 
 ## Discord Developer Portal Setup (One-Time, Server Admin)
-1. Open https://discord.com/developers/applications and create a new application (name it whatever you want displayed on Discord, e.g. `Jellyfin`), then copy its **Application ID** from **General Information** to paste into **Default Discord Application ID** in **Dashboard → Plugins → Discord RPC**.
+1. Open https://discord.com/developers/applications and create a new application (name it whatever you want displayed on Discord, e.g. `Jellyfin`), then copy its **Application ID** from **General Information** to paste into **Default Discord Application ID** in **Dashboard → Plugins → JellyCord**.
    - **Important:** Discord requires the application to belong to a **Developer Team** before Social SDK scopes work. If it is currently a personal app, go to **Teams → New Team**, create a team, and transfer the app to that team first.
 2. In the left sidebar, open **Discord Social SDK → Getting Started** and enable **Discord Social SDK** for the application so Discord grants the `sdk.social_layer_presence` scope.
 3. Open **OAuth2** in the left sidebar:
    - Enable **Public Client** (PKCE — no client secret needed).
-   - Under **Redirects**, add your Jellyfin callback URL (shown with a **Copy** button at the top of **Dashboard → Plugins → Discord RPC**):
+   - Under **Redirects**, add your Jellyfin callback URL (shown with a **Copy** button at the top of **Dashboard → Plugins → JellyCord**):
      - Local testing: `http://localhost:8096/DiscordRpc/OAuth/Callback`
      - Public/remote server: `https://your-jellyfin-domain.example/DiscordRpc/OAuth/Callback`
    - Click **Save Changes**.
@@ -45,7 +45,7 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 ## Linking Your Discord Account
 
 ### Method 1 — Admin Dashboard (works out of the box)
-1. Open **Dashboard → Plugins → Discord RPC**.
+1. Open **Dashboard → Plugins → JellyCord**.
 2. Under **Global Settings**, paste your Discord **Application ID** into **Default Discord Application ID** (and optionally set **App Display Name**, **Public Server URL** for posters, or **OAuth2 Redirect URI Override**), then click **Save Global Settings**.
 3. Under **User Configuration**, select the Jellyfin user from the dropdown and click **Sign in with Discord**.
 4. Authorize on Discord — you'll be redirected straight back to Jellyfin with your Discord username connected.
@@ -61,7 +61,7 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 
 ## Options & Troubleshooting
 - **`sdk.social_layer_presence` not granted / `"The requested scope is invalid, unknown, or malformed."`:** This usually means either the application is still a **personal app** (transfer it to a **Developer Team** under **Teams → New Team**) or **Discord Social SDK** has not been enabled yet under **Discord Social SDK → Getting Started** in the Discord Developer Portal.
-- **Invalid OAuth2 redirect_uri:** Make sure the exact URL shown in JellyCord's **Dashboard → Plugins → Discord RPC** (including `http`/`https` and port) is listed under **OAuth2 → Redirects** in the Discord Developer Portal.
+- **Invalid OAuth2 redirect_uri:** Make sure the exact URL shown in JellyCord's **Dashboard → Plugins → JellyCord** (including `http`/`https` and port) is listed under **OAuth2 → Redirects** in the Discord Developer Portal.
 - **Ignored Clients:** Comma-separated client name substrings (case-insensitive), e.g. `AFinity, Jellyfin Media Player`, to prevent duplicate cards from clients with built-in RPC.
 - **Public Server URL & Posters:** Private, loopback, LAN, `.local`/`.lan`, and Tailscale/CGNAT (`100.64.0.0/10`) URLs are skipped automatically and fall back to IMDb posters (`images.metahub.space`) and the configured fallback logo URL.
 - **Member List Status Text:** Choose **App name** (*Watching Jellyfin*) or **Media title** (*Watching `<movie/show>`*, via Discord `status_display_type: 2`).

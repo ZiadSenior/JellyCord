@@ -381,7 +381,7 @@ public sealed class DiscordRpcController : ControllerBase
         {
             return BadRequest(new ActionResultDto(
                 false,
-                "Set a Default Discord Application ID in Dashboard → Plugins → Discord RPC (or a Custom Application ID) before signing in."));
+                "Set a Default Discord Application ID in Dashboard → Plugins → JellyCord (or a Custom Application ID) before signing in."));
         }
         var redirectUri = ResolveRedirectUri(global, request?.Origin);
         var returnUrl = SanitizeReturnUrl(request?.ReturnUrl);

@@ -43,7 +43,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     public static Plugin? Instance { get; private set; }
 
-    public override string Name => "Discord RPC";
+    public override string Name => "JellyCord";
 
     public override Guid Id => Guid.Parse("d4c0a9e2-7b31-4f88-9c5d-2e6a1b8f0471");
 
@@ -117,6 +117,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             new PluginPageInfo
             {
                 Name = Name,
+                DisplayName = "Discord RPC",
                 EmbeddedResourcePath = $"{GetType().Namespace}.Web.configPage.html",
                 EnableInMainMenu = true,
             },

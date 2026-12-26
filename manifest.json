@@ -1,7 +1,8 @@
 [
     {
-        "name": "Discord RPC",
+        "name": "JellyCord",
         "owner": "ZiadSenior",
+        "imageUrl": "https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/assets/logo.png",
         "description": "Show what users are watching on Discord Rich Presence across all Jellyfin clients using official Discord Social SDK OAuth2, with Admin Dashboard and Plugin Pages support.",
         "versions": [
             {

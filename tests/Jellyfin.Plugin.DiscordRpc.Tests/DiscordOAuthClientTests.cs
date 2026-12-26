@@ -111,6 +111,6 @@ public class DiscordOAuthClientTests
         var version = typeof(DiscordOAuthClient).Assembly.GetName().Version?.ToString();
         Assert.False(string.IsNullOrWhiteSpace(version));
         Assert.Equal($"DiscordBot (https://github.com/ZiadSenior/JellyCord, {version})", DiscordOAuthClient.OAuthUserAgent);
-        Assert.Contains("2.1.2.0", DiscordOAuthClient.OAuthUserAgent);
+        Assert.Contains("2.1.3.0", DiscordOAuthClient.OAuthUserAgent);
     }
 }

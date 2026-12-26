@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "2.1.2.0",
+    [string]$Version = "2.1.3.0",
     [string]$RepoSlug = "ZiadSenior/JellyCord"
 )
 
@@ -29,7 +29,8 @@ $timestamp = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
 $manifest = @(
     @{
         guid = "d4c0a9e2-7b31-4f88-9c5d-2e6a1b8f0471"
-        name = "Discord RPC"
+        name = "JellyCord"
+        imageUrl = "https://raw.githubusercontent.com/$RepoSlug/main/assets/logo.png"
         description = "Show what users are watching on Discord Rich Presence across all Jellyfin clients using official Discord Social SDK OAuth2, with Admin Dashboard and Plugin Pages support."
         overview = "Server-side Discord Rich Presence via official Discord Social SDK OAuth2, with per-user Plugin Pages support."
         owner = "ZiadSenior"
