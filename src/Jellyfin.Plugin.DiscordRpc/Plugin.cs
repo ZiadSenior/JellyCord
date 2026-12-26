@@ -1,4 +1,5 @@
 using Jellyfin.Plugin.DiscordRpc.Configuration;
+using Jellyfin.Plugin.DiscordRpc.Services;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Common.Plugins;
 using MediaBrowser.Model.Plugins;
@@ -9,18 +10,34 @@ namespace Jellyfin.Plugin.DiscordRpc;
 public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 {
     private readonly object _configLock = new();
+    private readonly TokenProtector _tokenProtector;
 
     public Plugin(IApplicationPaths applicationPaths, IXmlSerializer xmlSerializer)
         : base(applicationPaths, xmlSerializer)
     {
         Instance = this;
-        if (string.Equals(
-                Configuration.FallbackLogoUrl?.Trim(),
-                PluginConfiguration.LegacyBrokenFallbackLogoUrl,
-                StringComparison.OrdinalIgnoreCase))
+        _tokenProtector = new TokenProtector(Path.Combine(applicationPaths.DataPath, "jellycord.key"));
+        lock (_configLock)
         {
-            Configuration.FallbackLogoUrl = PluginConfiguration.BuiltInFallbackLogoUrl;
-            SaveConfiguration();
+            var dirty = false;
+            if (string.Equals(
+                    Configuration.FallbackLogoUrl?.Trim(),
+                    PluginConfiguration.LegacyBrokenFallbackLogoUrl,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                Configuration.FallbackLogoUrl = PluginConfiguration.BuiltInFallbackLogoUrl;
+                dirty = true;
+            }
+
+            if (ProtectAllTokensLocked(Configuration))
+            {
+                dirty = true;
+            }
+
+            if (dirty)
+            {
+                SaveConfiguration();
+            }
         }
     }
 
@@ -65,6 +82,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         lock (_configLock)
         {
             var result = updater(Configuration);
+            ProtectAllTokensLocked(Configuration);
             SaveConfiguration();
             return CloneUser(result);
         }
@@ -75,6 +93,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         lock (_configLock)
         {
             updater(Configuration);
+            ProtectAllTokensLocked(Configuration);
             SaveConfiguration();
         }
     }
@@ -104,11 +123,32 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         ];
     }
 
-    private static UserDiscordConfig CloneUser(UserDiscordConfig u) => new()
+    private bool ProtectAllTokensLocked(PluginConfiguration cfg)
+    {
+        var changed = false;
+        foreach (var u in cfg.Users)
+        {
+            if (!string.IsNullOrEmpty(u.AccessToken) && !TokenProtector.IsProtected(u.AccessToken))
+            {
+                u.AccessToken = _tokenProtector.Protect(u.AccessToken);
+                changed = true;
+            }
+
+            if (!string.IsNullOrEmpty(u.RefreshToken) && !TokenProtector.IsProtected(u.RefreshToken))
+            {
+                u.RefreshToken = _tokenProtector.Protect(u.RefreshToken);
+                changed = true;
+            }
+        }
+
+        return changed;
+    }
+
+    private UserDiscordConfig CloneUser(UserDiscordConfig u) => new()
     {
         UserId = u.UserId,
-        AccessToken = u.AccessToken,
-        RefreshToken = u.RefreshToken,
+        AccessToken = _tokenProtector.Unprotect(u.AccessToken),
+        RefreshToken = _tokenProtector.Unprotect(u.RefreshToken),
         TokenExpiresAtMs = u.TokenExpiresAtMs,
         OAuthClientId = u.OAuthClientId,
         DiscordUsername = u.DiscordUsername,

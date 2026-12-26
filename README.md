@@ -12,6 +12,7 @@ https://raw.githubusercontent.com/ZiadSenior/JellyCord/main/manifest.json
 
 ## Features
 - **Official Discord Social SDK OAuth2 + PKCE:** One-click **Sign in with Discord** with automatic token refresh — no copying tokens from DevTools, no client secret, no forced sign-outs.
+- **Encrypted at rest:** Stored OAuth access and refresh tokens are encrypted with **AES-256-GCM** using a per-server random key saved separately in Jellyfin's data directory (`jellycord.key`). Existing plaintext tokens migrate automatically on startup.
 - **All clients supported:** Subscribes to Jellyfin `ISessionManager` events (`PlaybackStart`, `PlaybackProgress`, `PlaybackStopped`).
 - **Movies, TV Episodes, Music, & Live TV:** Formats `Watching` (`type: 3`) and `Listening` (`type: 2`) cards with `Title (Year)`, `S01E01 · Episode Title`, live progress bar (Unix ms timestamps), pause sync, and optional client name (`Watching on Prism`).
 - **Artwork proxy:** Uses Discord's `/applications/{appId}/external-assets` proxy with public HTTPS filtering (skips LAN/private/Tailscale URLs), IMDb poster fallback (`images.metahub.space`), and fallback logo icon.
